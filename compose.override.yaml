@@ -1,0 +1,44 @@
+# このホスト固有の設定（docker compose が compose.yaml に自動でマージする）
+# - 公開: <Coder公開URL>（CloudFront → Lightsail nginx → WireGuard → :7080）
+# - 7080 は IPv4 だけに公開し、ops/firewall.sh（coder-firewall.service）で <WireGuard通信IP> からだけ受け付ける
+# - ログインは Entra ID の OIDC だけ
+# - 秘匿値は secrets/ から読む（Git の対象外。見本は secrets.example/）
+#   - secrets/compose.env: 下の ${...}。/docker/coder/.env（secrets/compose.env へのシンボリックリンク）経由で読み込む
+#   - secrets/coder-oidc.env: CODER_OIDC_CLIENT_ID / CODER_OIDC_CLIENT_SECRET
+#   .env が無いと docker compose は ":?" のエラーで止まる（空の値で起動しない）
+# - 手順書: operations/coder/coder構築手順書.md
+services:
+  coder:
+    image: ghcr.io/coder/coder:v2.39.1           # latest をやめて固定
+    group_add:
+      - "983"                                     # ホストの docker グループ（Docker ソケット用）
+    ports: !override                              # compose.yaml の "7080:7080"（IPv4 と IPv6）を置き換える
+      - "0.0.0.0:7080:7080"
+    env_file:
+      - ./secrets/coder-oidc.env                  # CODER_OIDC_CLIENT_ID / CODER_OIDC_CLIENT_SECRET
+    environment:
+      # ---- 公開 URL ----
+      # compose.yaml の environment が "${CODER_ACCESS_URL}" を持ち、env_file より優先されるため、
+      # env_file ではなく変数の展開（secrets/compose.env）で渡す。
+      CODER_ACCESS_URL: "${CODER_ACCESS_URL:?set CODER_ACCESS_URL in secrets/compose.env}"
+      CODER_PROXY_TRUSTED_HEADERS: "X-Forwarded-For"
+      CODER_PROXY_TRUSTED_ORIGINS: "${CODER_PROXY_TRUSTED_ORIGINS:?set CODER_PROXY_TRUSTED_ORIGINS in secrets/compose.env}"
+      CODER_SECURE_AUTH_COOKIE: "true"
+      CODER_STRICT_TRANSPORT_SECURITY: "31536000"
+      CODER_DERP_FORCE_WEBSOCKETS: "true"         # CloudFront は websocket 以外の Upgrade を通さない
+
+      # ---- ログイン ----
+      CODER_OIDC_ISSUER_URL: "${CODER_OIDC_ISSUER_URL:?set CODER_OIDC_ISSUER_URL in secrets/compose.env}"
+      CODER_OIDC_SCOPES: "openid,profile,email,offline_access"
+      CODER_OIDC_IGNORE_EMAIL_VERIFIED: "true"    # Entra の ID トークンには email_verified が無い
+      CODER_OIDC_ALLOW_SIGNUPS: "false"           # ユーザーは管理者が作る。入口は Entra の「割り当てが必要」
+      CODER_OIDC_SIGN_IN_TEXT: "Microsoft Entra ID でサインイン"
+      CODER_OAUTH2_GITHUB_DEFAULT_PROVIDER_ENABLE: "false"   # Coder 社管理の GitHub ログインを止める
+      CODER_DISABLE_PASSWORD_AUTH: "true"        # 手順 7 で true にする（Entra の Owner を確かめてから）
+
+      # ---- セッションとトークン ----
+      CODER_DISABLE_SESSION_EXPIRY_REFRESH: "true"
+      CODER_SESSION_DURATION: "24h"
+      CODER_DEFAULT_TOKEN_LIFETIME: "168h"        # D2
+      CODER_MAX_TOKEN_LIFETIME: "720h"
+      CODER_MAX_ADMIN_TOKEN_LIFETIME: "168h"

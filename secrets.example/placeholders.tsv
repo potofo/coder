@@ -1,0 +1,4 @@
+# Copy to secrets/placeholders.tsv (chmod 600). Used by ops/render-secrets.sh.
+# Format: <real value><TAB><placeholder><TAB><kind: ip | hex | text>
+# Example:
+# 192.0.2.10	<WireGuard通信IP(Lightsail)>	ip

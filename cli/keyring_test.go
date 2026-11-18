@@ -40,9 +40,8 @@ func setupKeyringTestEnv(t *testing.T, clientURL string, args ...string) keyring
 
 	serviceName := testhelpers.KeyringServiceName(t)
 	root.WithKeyringServiceName(serviceName)
-	root.UseKeyringWithGlobalConfig()
 
-	inv, cfg := clitest.NewWithDefaultKeyringCommand(t, cmd, args...)
+	inv, cfg := clitest.NewWithCommand(t, cmd, args...)
 
 	parsedURL, err := url.Parse(clientURL)
 	require.NoError(t, err)
@@ -57,8 +56,8 @@ func setupKeyringTestEnv(t *testing.T, clientURL string, args ...string) keyring
 
 //nolint:paralleltest,tparallel // Windows OS keyring has intermittent failures with concurrent access
 func TestUseKeyring(t *testing.T) {
-	// Verify that the --use-keyring flag default opts into using a keyring backend
-	// for storing session tokens instead of plain text files.
+	// Every invocation sets --global-config for isolation, so these tests also
+	// verify that an explicit --use-keyring is honored together with it.
 
 	t.Run("Login", func(t *testing.T) {
 		if runtime.GOOS != "windows" && runtime.GOOS != "darwin" {
@@ -71,9 +70,9 @@ func TestUseKeyring(t *testing.T) {
 		client := coderdtest.New(t, nil)
 		coderdtest.CreateFirstUser(t, client)
 
-		// Create CLI invocation which defaults to using the keyring
 		env := setupKeyringTestEnv(t, client.URL.String(),
 			"login",
+			"--use-keyring",
 			"--force-tty",
 			"--no-open",
 			client.URL.String())
@@ -117,9 +116,9 @@ func TestUseKeyring(t *testing.T) {
 		client := coderdtest.New(t, nil)
 		coderdtest.CreateFirstUser(t, client)
 
-		// First, login with the keyring (default)
 		env := setupKeyringTestEnv(t, client.URL.String(),
 			"login",
+			"--use-keyring",
 			"--force-tty",
 			"--no-open",
 			client.URL.String(),
@@ -150,13 +149,15 @@ func TestUseKeyring(t *testing.T) {
 		logoutCmd, err := logoutRoot.Command(logoutRoot.AGPL())
 		require.NoError(t, err)
 		logoutRoot.WithKeyringServiceName(env.serviceName)
-		logoutRoot.UseKeyringWithGlobalConfig()
 
-		logoutInv, _ := clitest.NewWithDefaultKeyringCommand(t, logoutCmd,
+		logoutInv, _ := clitest.NewWithCommand(t, logoutCmd,
 			"logout",
 			"--yes",
 			"--global-config", string(env.cfg),
 		)
+		// Enabling the keyring through the environment must also be honored
+		// together with --global-config.
+		logoutInv.Environ.Set("CODER_USE_KEYRING", "true")
 
 		var logoutOut bytes.Buffer
 		logoutInv.Stdout = &logoutOut
@@ -167,6 +168,48 @@ func TestUseKeyring(t *testing.T) {
 		// Verify the credential was deleted from OS keyring
 		_, err = env.keyring.Read(env.clientURL)
 		require.ErrorIs(t, err, os.ErrNotExist, "credential should be deleted from keyring after logout")
+	})
+
+	t.Run("GlobalConfigDefaultsToFileStorage", func(t *testing.T) {
+		if runtime.GOOS != "windows" && runtime.GOOS != "darwin" {
+			t.Skip("keyring is not supported on this OS")
+		}
+
+		logger := testutil.Logger(t)
+		ctx := testutil.Context(t, testutil.WaitMedium)
+		client := coderdtest.New(t, nil)
+		coderdtest.CreateFirstUser(t, client)
+
+		// Without an explicit --use-keyring, a custom --global-config keeps the
+		// session token in <global-config>/session for existing callers.
+		env := setupKeyringTestEnv(t, client.URL.String(),
+			"login",
+			"--force-tty",
+			"--no-open",
+			client.URL.String(),
+		)
+		inv := env.inv
+		stdout := expecter.NewAttachedToInvocation(t, inv)
+		stdin := testutil.NewWriterAttachedToInvocation(t, logger.Named("stdin"), inv)
+
+		doneChan := make(chan struct{})
+		go func() {
+			defer close(doneChan)
+			err := inv.Run()
+			assert.NoError(t, err)
+		}()
+
+		stdout.ExpectMatch(ctx, "Paste your token here:")
+		stdin.WriteLine(client.SessionToken())
+		stdout.ExpectMatch(ctx, "Welcome to Coder")
+		<-doneChan
+
+		content, err := os.ReadFile(path.Join(string(env.cfg), "session"))
+		require.NoError(t, err, "session file should exist when --use-keyring is not set")
+		require.Equal(t, client.SessionToken(), string(content), "file should contain the session token")
+
+		_, err = env.keyring.Read(env.clientURL)
+		require.ErrorIs(t, err, os.ErrNotExist, "credential should not be stored in OS keyring")
 	})
 
 	t.Run("DefaultFileStorage", func(t *testing.T) {
@@ -301,7 +344,7 @@ func TestUseKeyring(t *testing.T) {
 
 func TestUseKeyringUnsupportedOS(t *testing.T) {
 	// Verify that on unsupported operating systems, file-based storage is used
-	// automatically even when --use-keyring is set to true (the default).
+	// automatically even when --use-keyring is set to true.
 	t.Parallel()
 
 	// Only run this on an unsupported OS.
@@ -309,7 +352,7 @@ func TestUseKeyringUnsupportedOS(t *testing.T) {
 		t.Skipf("Skipping unsupported OS test on %s where keyring is supported", runtime.GOOS)
 	}
 
-	t.Run("LoginWithDefaultKeyring", func(t *testing.T) {
+	t.Run("LoginWithKeyring", func(t *testing.T) {
 		t.Parallel()
 
 		logger := testutil.Logger(t)
@@ -319,6 +362,7 @@ func TestUseKeyringUnsupportedOS(t *testing.T) {
 
 		env := setupKeyringTestEnv(t, client.URL.String(),
 			"login",
+			"--use-keyring",
 			"--force-tty",
 			"--no-open",
 			client.URL.String(),
@@ -349,7 +393,7 @@ func TestUseKeyringUnsupportedOS(t *testing.T) {
 		require.Equal(t, client.SessionToken(), string(content), "file should contain the session token")
 	})
 
-	t.Run("LogoutWithDefaultKeyring", func(t *testing.T) {
+	t.Run("LogoutWithKeyring", func(t *testing.T) {
 		t.Parallel()
 
 		logger := testutil.Logger(t)
@@ -360,6 +404,7 @@ func TestUseKeyringUnsupportedOS(t *testing.T) {
 		// First login to create a session (will use file storage due to automatic fallback)
 		env := setupKeyringTestEnv(t, client.URL.String(),
 			"login",
+			"--use-keyring",
 			"--force-tty",
 			"--no-open",
 			client.URL.String(),
@@ -388,6 +433,7 @@ func TestUseKeyringUnsupportedOS(t *testing.T) {
 		// Now logout - should succeed and delete the file
 		logoutEnv := setupKeyringTestEnv(t, client.URL.String(),
 			"logout",
+			"--use-keyring",
 			"--yes",
 			"--global-config", string(env.cfg),
 		)

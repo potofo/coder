@@ -128,7 +128,7 @@
 
 ### 3.5 テンプレート
 
-- Coder 上のテンプレート名は `docker`、有効な版は `ja-locale-18-guide-version`（2026-11-15）。版の履歴は [実行結果](coder構築手順書_実行結果.md) §7。
+- Coder 上のテンプレート名は `docker`、有効な版は `ja-locale-19-workspace-mount`（2026-11-22。§3.6 のマウントを追加）。それより前の版の履歴は [実行結果](coder構築手順書_実行結果.md) §7。
 - このブランチの [`templates/coderserver-with-ai/`](../../templates/coderserver-with-ai/) は、その版を写し、ホスト固有の値（ワークスペースの中の Docker のネットワーク、ホスト名）を Terraform の変数にしたもの。変数に実値を入れると Coder 上の版と同じ内容になる。Coder 上の版は変数化していない（[templates/README.md](../../templates/README.md)）。
 - 主な中身:
   - code-server（日本語、`--reconnection-grace-time 2592000`、最初はフォルダーを開かない、ダイアログと Git のクローン先は `~/projects`）
@@ -136,6 +136,20 @@
   - ワークスペースごとの Docker（dind。unix ソケットだけで待ち受け、TCP の 2375 番は開けない）
   - 「ようこそ」画面のチュートリアル（拡張機能 `potofo.workspace-guide`）
 - code-server の Webview（Claude Code のパネルなど）は Service Worker を使うため HTTPS が必須。`https://coder.<公開ドメイン>` で表示されることを確認する（手順書 手順 9 の #5）。
+
+### 3.6 共有の作業フォルダ（`~/workspace`、2026-11-22）
+
+hermes の作業フォルダ（ホストの `<共有の作業フォルダ(ホスト)>`）を、ワークスペースの `~/workspace` に読み書きできる形でマウントできるようにした。
+
+| 項目 | 内容 |
+|---|---|
+| 切り替え | テンプレートのパラメーター `mount_workspace_folder`（bool、既定はオフ、後から変更できる）。ワークスペースの Settings → Parameters でオンにし、「Update and restart」で反映する。`potofo/development` はオン |
+| 方式 | テンプレートの `docker_container` の `volumes`（バインドマウント）。ワークスペースを削除しても、外れるのはマウントだけで、ホストのフォルダは消えない |
+| ホストのパス | テンプレートで固定。ワークスペースごとに自由に入力させない（ホストの任意のパスをマウントできてしまうため） |
+| 権限 | ホストのフォルダに ACL を付けた。UID 1000（ワークスペースの `coder`。ホストでは `tsutomu`）に `rwX`、既定の ACL に UID 1000 と `hermes`（UID 10000）の `rwX`。どちらが作ったファイルも、もう一方が書き換えられる。変更前の ACL は `secrets/backup-acl-20261122-012551.txt`（`setfacl --restore` で戻せる） |
+| Claude Code | 起動スクリプトで `~/workspace` も信頼済みにしている（確認のダイアログを出さない） |
+
+採らなかった方法: ホスト側で `mount --bind` をホームのボリュームの中に重ねる方法は、ワークスペースを削除したときに Docker がボリュームを中身ごと消し、重ねたフォルダの中身まで消す危険があるため採らなかった。シンボリックリンクは、コンテナの中からホストのパスが見えないため使えない。
 
 ---
 
@@ -234,7 +248,42 @@ docker exec -it coder-coder-1 coder server create-admin-user --help
 # 一時的にパスワードログインを戻す場合は、compose.override.yaml の CODER_DISABLE_PASSWORD_AUTH を "false" にして docker compose up -d
 ```
 
-### 8.4 切り戻し
+### 8.4 作業用ユーザー `claude-operator` とトークン（2026-11-22）
+
+テンプレートの更新などを CLI で行うための専用ユーザー。Owner のトークンを長く置かないために作った。
+
+| 項目 | 内容 |
+|---|---|
+| ユーザー | `claude-operator`。役割は Template Admin だけ。ログインの種類は oidc、メールは実在しない `claude-operator@example.invalid`（Entra にこのユーザーはおらず、パスワードログインも止めてあるので、誰もログインできない。使えるのはトークンだけ） |
+| サービスアカウントにしなかった理由 | ログインの種類 `none`（サービスアカウント）は Premium の機能（`coderd/users.go`） |
+| トークン | 名前 `claude-operator`、30 日（`CODER_MAX_TOKEN_LIFETIME` の上限）。`secrets/coder-operator-token.txt`（`600`）。期限 2026-12-21 |
+| できないこと | ほかのユーザーのワークスペースの Update や設定変更（利用者が画面で行う） |
+
+使い方:
+
+```sh
+cd /docker/coder
+O=$(cat secrets/coder-operator-token.txt)
+docker exec -e CODER_URL=http://localhost:7080 -e CODER_SESSION_TOKEN="$O" coder-coder-1 coder templates versions list docker
+```
+
+トークンの作り直し（期限の前に。名前はユーザーごとに重複できないので、日付を付けた新しい名前で作ってから古いものを消す）:
+
+```sh
+cd /docker/coder
+O=$(cat secrets/coder-operator-token.txt)
+c() { docker exec -e CODER_URL=http://localhost:7080 -e CODER_SESSION_TOKEN="$1" coder-coder-1 coder "${@:2}"; }
+( umask 077; c "$O" tokens create --name claude-operator-$(date +%Y%m%d) --lifetime 720h > secrets/coder-operator-token.txt.new )
+N=$(tr -d '[:space:]' < secrets/coder-operator-token.txt.new)
+c "$N" users show me -o json | jq -r .username                       # claude-operator と出ることを確かめる
+mv secrets/coder-operator-token.txt.new secrets/coder-operator-token.txt
+c "$N" tokens list                                                  # 古いトークンの名前を確かめて
+c "$N" tokens rm <古いトークンの名前> --delete
+```
+
+期限が切れてしまったときは、Owner（`potofo`）が画面で一時的なトークンを作り、`coder tokens create --user claude-operator --name claude-operator --lifetime 720h` で作り直す。一時的なトークンは作業の後に削除する。
+
+### 8.5 切り戻し
 
 手順書の §14 のとおり。DNS（Route53 の `coder.<公開ドメイン>`）を消すのが、インターネットから遮断する最短の方法。
 

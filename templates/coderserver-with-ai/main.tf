@@ -38,6 +38,11 @@ variable "server_label" {
   type        = string
 }
 
+variable "workspace_folder_host_path" {
+  description = "Host folder bind-mounted at ~/workspace when the workspace enables mount_workspace_folder."
+  type        = string
+}
+
 provider "docker" {
   # Defaulting to null if the variable is an empty string lets us have an optional variable without having to set our own default
   host = var.docker_socket != "" ? var.docker_socket : null
@@ -46,6 +51,18 @@ provider "docker" {
 data "coder_provisioner" "me" {}
 data "coder_workspace" "me" {}
 data "coder_workspace_owner" "me" {}
+
+# Opt-in bind mount of the shared working folder at ~/workspace. Only on/off is chosen per
+# workspace; the host path is fixed by the template (a free-form path would let anyone who
+# creates a workspace mount any host path).
+data "coder_parameter" "mount_workspace_folder" {
+  name         = "mount_workspace_folder"
+  display_name = "共有の作業フォルダを ~/workspace にマウントする"
+  description  = "オンにすると、ホストの共有の作業フォルダ（hermes の作業フォルダ）を ~/workspace に読み書きできる形でマウントします。変更はワークスペースの再起動で反映されます。"
+  type         = "bool"
+  default      = "false"
+  mutable      = true
+}
 
 resource "coder_agent" "main" {
   arch           = data.coder_provisioner.me.arch
@@ -60,12 +77,14 @@ resource "coder_agent" "main" {
     fi
 
     # New projects go under ~/projects (code-server's folder dialogs and Git clone default there).
-    # Claude Code never persists trust for the home folder, so pre-trust ~/projects.
+    # Claude Code never persists trust for the home folder, so pre-trust ~/projects and ~/workspace
+    # (the optional shared working folder).
     mkdir -p ~/projects
     if command -v jq >/dev/null 2>&1; then
       [ -s ~/.claude.json ] || echo '{}' > ~/.claude.json
-      jq --arg p "$HOME/projects" '.projects[$p].hasTrustDialogAccepted = true' ~/.claude.json > ~/.claude.json.tmp \
-        && mv ~/.claude.json.tmp ~/.claude.json
+      jq --arg p "$HOME/projects" --arg w "$HOME/workspace" \
+        '.projects[$p].hasTrustDialogAccepted = true | .projects[$w].hasTrustDialogAccepted = true' \
+        ~/.claude.json > ~/.claude.json.tmp && mv ~/.claude.json.tmp ~/.claude.json
     fi
 
     # VS Code Desktop (Remote) reads these from its remote Machine settings, not from code-server's.
@@ -247,6 +266,16 @@ resource "docker_container" "workspace" {
     container_path = "/run/dind"
     volume_name    = docker_volume.dind_socket.name
     read_only      = false
+  }
+  # Shared working folder (see data.coder_parameter.mount_workspace_folder). The host folder is
+  # not deleted when the workspace is deleted; only the mount goes away.
+  dynamic "volumes" {
+    for_each = data.coder_parameter.mount_workspace_folder.value == "true" ? [1] : []
+    content {
+      host_path      = var.workspace_folder_host_path
+      container_path = "/home/coder/workspace"
+      read_only      = false
+    }
   }
 
   # Add labels in Docker to keep track of orphan resources.

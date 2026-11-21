@@ -7,8 +7,8 @@
 | 項目 | 内容 |
 |---|---|
 | Coder 上の名前 | `docker`（名前は変えていない） |
-| 写し元の版 | `ja-locale-18-guide-version`（2026-11-15。Coder のデータベースから取り出した） |
-| Coder 上の版との違い | ホスト固有の値を Terraform の変数にした。変数に実値を入れると、Coder 上の版と同じ内容になる（2026-11-19 に確認）。Coder 上の版は変数化していない |
+| 写し元の版 | `ja-locale-19-workspace-mount`（2026-11-22）。`ja-locale-18-guide-version` を Coder のデータベースから取り出し、共有の作業フォルダのマウントを足したもの |
+| Coder 上の版との違い | ホスト固有の値を Terraform の変数にした。変数に実値を入れると、Coder 上の版と同じ内容になる（2026-11-22 に確認）。Coder 上の版は変数化していない |
 
 ### 変数
 
@@ -17,8 +17,15 @@
 | `dind_bridge_ip` | ワークスペースの中の Docker のブリッジ（`dockerd --bip`） |
 | `dind_address_pool` | ワークスペースの中の Docker のアドレスプール（`dockerd --default-address-pool base=…,size=24`） |
 | `server_label` | 「ようこそ」画面のチュートリアルに出すホストの名前 |
+| `workspace_folder_host_path` | パラメーター `mount_workspace_folder` をオンにしたワークスペースで、`~/workspace` にマウントするホストのフォルダ |
 
 値は `secrets/coderserver-with-ai.variables.yaml`（Git の対象外）に置く。見本は [`../secrets.example/coderserver-with-ai.variables.yaml`](../secrets.example/coderserver-with-ai.variables.yaml)。
+
+### パラメーター
+
+| パラメーター | 内容 |
+|---|---|
+| `mount_workspace_folder` | 共有の作業フォルダを `~/workspace` に読み書きできる形でマウントする（bool、既定はオフ、後から変更できる）。ワークスペースの Settings → Parameters で切り替え、再起動で反映する。ホストのパスはテンプレートで固定し、ワークスペースごとには選ばせない（自由に入力できると、ホストの任意のパスをマウントできてしまうため） |
 
 ### Coder に反映する
 
@@ -31,7 +38,7 @@ coder templates push docker -d templates/coderserver-with-ai \
   --name <版の名前> --message "<変更内容>"
 ```
 
-- `coder` CLI は、Entra でログインしたユーザーのトークンで使う（パスワードログインは止めてある）。
+- `coder` CLI は、作業用ユーザー `claude-operator`（Template Admin）のトークン `secrets/coder-operator-token.txt` で使う（[`../operations/coder/coder-public_handoff.md`](../operations/coder/coder-public_handoff.md) §8.4）。
 - 既存のワークスペースは、Update するまで前の版のまま動く。
 - 構文の確認だけなら、Coder のコンテナの Terraform で `terraform init -backend=false && terraform validate` を実行する。
 

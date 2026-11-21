@@ -3,3 +3,4 @@
 dind_bridge_ip: "<inner Docker bridge address, e.g. a /24 that does not overlap any host network>"
 dind_address_pool: "<inner Docker address pool base, e.g. a /16>"
 server_label: "<host server name shown in the workspace guide>"
+workspace_folder_host_path: "<host folder mounted at ~/workspace when enabled>"

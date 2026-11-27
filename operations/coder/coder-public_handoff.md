@@ -128,11 +128,11 @@
 
 ### 3.5 テンプレート
 
-- Coder 上のテンプレート名は `docker`、有効な版は `ja-locale-19-workspace-mount`（2026-11-22。§3.6 のマウントを追加）。それより前の版の履歴は [実行結果](coder構築手順書_実行結果.md) §7。
+- Coder 上のテンプレート名は `docker`、有効な版は `ja-locale-20-kiro-ext`（2026-11-28。Kiro for VS Code を追加）。その前の `ja-locale-19-workspace-mount`（2026-11-22）で §3.6 のマウントを追加した。それより前の版の履歴は [実行結果](coder構築手順書_実行結果.md) §7。
 - このブランチの [`templates/coderserver-with-ai/`](../../templates/coderserver-with-ai/) は、その版を写し、ホスト固有の値（ワークスペースの中の Docker のネットワーク、ホスト名）を Terraform の変数にしたもの。変数に実値を入れると Coder 上の版と同じ内容になる。Coder 上の版は変数化していない（[templates/README.md](../../templates/README.md)）。
 - 主な中身:
   - code-server（日本語、`--reconnection-grace-time 2592000`、最初はフォルダーを開かない、ダイアログと Git のクローン先は `~/projects`）
-  - Claude Code（VS Code 拡張機能と CLI）、Kiro CLI、Node.js、Python、`tmux`（`claude-tmux` で切断しても動かし続ける）
+  - Claude Code（VS Code 拡張機能と CLI）、Kiro for VS Code（code-server の拡張機能。Open VSX の `kiro.kiro-for-vscode`）、Kiro CLI、Node.js、Python、`tmux`（`claude-tmux` で切断しても動かし続ける）
   - ワークスペースごとの Docker（dind。unix ソケットだけで待ち受け、TCP の 2375 番は開けない）
   - 「ようこそ」画面のチュートリアル（拡張機能 `potofo.workspace-guide`）
 - code-server の Webview（Claude Code のパネルなど）は Service Worker を使うため HTTPS が必須。`https://coder.<公開ドメイン>` で表示されることを確認する（手順書 手順 9 の #5）。

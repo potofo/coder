@@ -6,7 +6,7 @@ module "code-server" {
   # Keep disconnected sessions (and their extensions, such as Claude Code) for 30 days.
   # --ignore-last-opened: always start with an empty window (do not reopen the last folder).
   additional_args         = "--locale ja --reconnection-grace-time 2592000 --ignore-last-opened"
-  extensions              = ["MS-CEINTL.vscode-language-pack-ja", "anthropic.claude-code"]
+  extensions              = ["MS-CEINTL.vscode-language-pack-ja", "anthropic.claude-code", "kiro.kiro-for-vscode"]
   auto_install_extensions = false
   # Explicit default location. With "" the module passes an empty argument to code-server,
   # which code-server takes as the folder to open ($PWD = /home/coder) when the URL has no folder.

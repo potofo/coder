@@ -7,7 +7,7 @@
 | 項目 | 内容 |
 |---|---|
 | Coder 上の名前 | `docker`（名前は変えていない） |
-| 写し元の版 | `ja-locale-20-kiro-ext`（2026-11-28）。`ja-locale-18-guide-version` を Coder のデータベースから取り出し、共有の作業フォルダのマウント（`ja-locale-19-workspace-mount`）と Kiro for VS Code（`ja-locale-20-kiro-ext`）を足したもの |
+| 写し元の版 | `ja-locale-21-guide-kiro-vscode`（2026-11-28）。`ja-locale-18-guide-version` を Coder のデータベースから取り出し、共有の作業フォルダのマウント（`ja-locale-19-workspace-mount`）、Kiro for VS Code（`ja-locale-20-kiro-ext`）、チュートリアルの Kiro for VS Code の手順（`ja-locale-21-guide-kiro-vscode`）を足したもの |
 | Coder 上の版との違い | ホスト固有の値を Terraform の変数にした。変数に実値を入れると、Coder 上の版と同じ内容になる（2026-11-28 に確認）。Coder 上の版は変数化していない |
 
 ### 変数

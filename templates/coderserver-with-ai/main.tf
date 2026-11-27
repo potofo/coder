@@ -597,6 +597,13 @@ resource "coder_script" "dev_tools" {
                 "completionEvents": ["onCommand:workbench.action.terminal.new"]
               },
               {
+                "id": "kiro-vscode",
+                "title": "Kiro for VS Code を使う",
+                "description": "右側のペインの Kiro で、Kiro のエージェントと会話しながら開発できます。\n[Kiro のチャットを開く](command:kiroAgent.focusChatInput)",
+                "media": { "markdown": "media/04a-kiro-vscode.md" },
+                "completionEvents": ["onCommand:kiroAgent.focusChatInput"]
+              },
+              {
                 "id": "kiro-cli",
                 "title": "Kiro CLI を使う",
                 "description": "ターミナルで kiro-cli と入力すると、Kiro のエージェントが起動します。\n[ターミナルを開く](command:workbench.action.terminal.new)",
@@ -634,6 +641,7 @@ resource "coder_script" "dev_tools" {
     |---|---|---|
     | Claude Code CLI（Ubuntu ネイティブ版） | $CLAUDE | \`claude\` |
     | Claude Code for VS Code | 拡張機能 | 右側のペイン |
+    | Kiro for VS Code | 拡張機能 | 右側のペインの Kiro |
     | Kiro CLI | $KIRO | \`kiro-cli\` |
     | Python | $PY | \`python\` / \`python3\` / \`pip\` |
     | Node.js（LTS） | $NODE（npm $NPM） | \`node\` / \`npm\` / \`npx\` |
@@ -722,6 +730,34 @@ resource "coder_script" "dev_tools" {
 
     - CLI は自動で新しい版に更新されます。
     - 設定と会話の履歴は ~/.claude に残ります（VS Code 拡張と共通）。
+    MD
+
+    cat > "$E/media/04a-kiro-vscode.md" <<'MD'
+    # Kiro for VS Code を使う
+
+    Kiro のエージェントを code-server の中で使える拡張機能です。Kiro IDE と同じエージェントで、プロジェクトの `.kiro` フォルダー（スペック、ステアリング、フック、MCP サーバーの設定）をそのまま読みます。
+
+    ## 開き方
+
+    - **チャット**: 右側のペインの **Kiro**。Claude Code と同じペインに並びます。
+    - **左のアクティビティバー**: Kiro のセッションの一覧（Kiro Sessions）と、Kiro の設定（Kiro Settings: スペック、ステアリング、フック、MCP サーバー）のアイコンが増えます。
+
+    ## はじめて使うとき（サインイン）
+
+    Kiro のチャットからサインインします。GitHub、Google、AWS Builder ID、組織の ID プロバイダーが使えます（Kiro IDE と同じアカウントとプラン）。
+
+    > ブラウザで開いている code-server では、サインインの最後に元の画面へ戻れないことがあります。そのときは、VS Code Desktop で接続してサインインするか、ターミナルの Kiro CLI（デバイスフローでログインできます）を使ってください。
+
+    ## 使い方
+
+    1. ~/projects（共有の作業フォルダーをマウントしている場合は ~/workspace）の下のプロジェクトのフォルダーを開きます。
+    2. Kiro のチャットで、作業に合わせてセッションを始めます。
+       - **Vibe**: 質問や小さな変更。
+       - **Spec**: 計画が必要な作業。Kiro が要件、設計、タスクの一覧の順に書きます。タスクは 1 つずつ実行して確かめることも、残りをまとめて実行することもできます。
+    3. ファイルの変更やコマンドの実行は、自分で承認します（**Approve for me** で自動承認にもできます）。変更はファイルごとに受け入れたり戻したりでき、直前のチェックポイントに戻すこともできます。
+
+    - 同じプロジェクトで Claude Code と併用できます。
+    - 拡張機能の設定やサインインの情報はホームの下に残ります（ワークスペースを再起動しても消えません）。
     MD
 
     cat > "$E/media/04b-kiro-cli.md" <<'MD'

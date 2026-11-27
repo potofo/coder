@@ -128,7 +128,7 @@
 
 ### 3.5 テンプレート
 
-- Coder 上のテンプレート名は `docker`、有効な版は `ja-locale-20-kiro-ext`（2026-11-28。Kiro for VS Code を追加）。その前の `ja-locale-19-workspace-mount`（2026-11-22）で §3.6 のマウントを追加した。それより前の版の履歴は [実行結果](coder構築手順書_実行結果.md) §7。
+- Coder 上のテンプレート名は `docker`、有効な版は `ja-locale-21-guide-kiro-vscode`（2026-11-28。チュートリアルに Kiro for VS Code の手順を追加）。その前の `ja-locale-20-kiro-ext` で Kiro for VS Code を追加した。その前の `ja-locale-19-workspace-mount`（2026-11-22）で §3.6 のマウントを追加した。それより前の版の履歴は [実行結果](coder構築手順書_実行結果.md) §7。
 - このブランチの [`templates/coderserver-with-ai/`](../../templates/coderserver-with-ai/) は、その版を写し、ホスト固有の値（ワークスペースの中の Docker のネットワーク、ホスト名）を Terraform の変数にしたもの。変数に実値を入れると Coder 上の版と同じ内容になる。Coder 上の版は変数化していない（[templates/README.md](../../templates/README.md)）。
 - 主な中身:
   - code-server（日本語、`--reconnection-grace-time 2592000`、最初はフォルダーを開かない、ダイアログと Git のクローン先は `~/projects`）

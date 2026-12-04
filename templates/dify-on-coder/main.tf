@@ -39,9 +39,37 @@ variable "dify_app_enabled" {
   type        = bool
 }
 
+variable "vector_store" {
+  default     = "elasticsearch-ja"
+  description = "Vector store of Dify for knowledge bases: elasticsearch-ja (Elasticsearch with the kuromoji Japanese analyzer) or weaviate. Used only when ~/dify/.env is first created; existing workspaces keep their store."
+  type        = string
+  validation {
+    condition     = contains(["elasticsearch-ja", "weaviate"], var.vector_store)
+    error_message = "vector_store must be elasticsearch-ja or weaviate."
+  }
+}
+
+variable "sso_enabled" {
+  default     = false
+  description = "Sign in to Dify as the workspace owner through the single sign-on module in sso/. Takes effect for workspaces whose Dify is set up after it is enabled."
+  type        = bool
+}
+
 locals {
   dify_port   = 8080
   dind_socket = "unix:///run/dind/docker.sock"
+
+  # Owner identity for single sign-on, read from the claims of the owner's OIDC access token
+  # (Entra puts the UPN in "upn" for member users). Falls back to the Coder account's email.
+  # The token is only decoded, not verified: it comes from Coder over the provisioner channel.
+  oidc_payload  = replace(replace(try(split(".", data.coder_workspace_owner.me.oidc_access_token)[1], ""), "-", "+"), "_", "/")
+  oidc_claims   = try(jsondecode(base64decode("${local.oidc_payload}${substr("==", 0, (4 - length(local.oidc_payload) % 4) % 4)}")), {})
+  sso_upn_claim = try(local.oidc_claims.upn, "") != "" ? "upn" : (try(local.oidc_claims.preferred_username, "") != "" ? "preferred_username" : (try(local.oidc_claims.email, "") != "" ? "email" : "coder_email"))
+  sso_upn       = lower(local.sso_upn_claim == "coder_email" ? data.coder_workspace_owner.me.email : local.oidc_claims[local.sso_upn_claim])
+  sso_name      = substr(coalesce(data.coder_workspace_owner.me.full_name, data.coder_workspace_owner.me.name), 0, 30)
+  # The module files, written into the workspace by coder_script.dify.
+  sso_files = { for f in ["sso.py", "gateway.conf", "compose.sso.yaml", "install.sh"] : f => filebase64("${path.module}/sso/${f}") }
+  sso_write = join("\n", [for f, b64 in local.sso_files : "      echo '${b64}' | base64 -d > \"$SSO_DIR/${f}\""])
 }
 
 provider "docker" {
@@ -65,7 +93,11 @@ resource "coder_agent" "main" {
 
   # The inner Docker daemon (docker_container.dind) serves only this socket.
   env = {
-    DOCKER_HOST = local.dind_socket
+    DOCKER_HOST         = local.dind_socket
+    DIFY_SSO_ENABLED    = tostring(var.sso_enabled)
+    DIFY_SSO_UPN        = local.sso_upn
+    DIFY_SSO_UPN_SOURCE = local.sso_upn_claim
+    DIFY_SSO_NAME       = local.sso_name
   }
 
   metadata {
@@ -102,6 +134,22 @@ resource "coder_agent" "main" {
     EOT
     interval     = 15
     timeout      = 5
+  }
+
+  metadata {
+    display_name = "Dify vector store"
+    key          = "34_dify_vector_store"
+    script       = "sed -n 's/^VECTOR_STORE=//p' $${HOME}/dify/.env 2>/dev/null | grep . || echo weaviate"
+    interval     = 600
+    timeout      = 1
+  }
+
+  metadata {
+    display_name = "Dify SSO account"
+    key          = "35_dify_sso"
+    script       = var.sso_enabled ? "echo '${local.sso_upn} (${local.sso_upn_claim})'" : "echo off"
+    interval     = 600
+    timeout      = 1
   }
 
   metadata {
@@ -154,7 +202,8 @@ resource "coder_script" "dify" {
         WV=$(hex)
         SB=$(hex)
         cat > "$DIR/.env" <<EOF
-    COMPOSE_PROFILES=weaviate,postgresql,collaboration
+    COMPOSE_PROFILES=${var.vector_store},postgresql,collaboration
+    VECTOR_STORE=${var.vector_store}
     EXPOSE_NGINX_PORT=$PORT
     SECRET_KEY=$(openssl rand -base64 42)
     DIFY_AGENT_LOCAL_SANDBOX_AUTH_TOKEN=$(hex)
@@ -166,13 +215,15 @@ resource "coder_script" "dify" {
     CODE_EXECUTION_API_KEY=$SB
     PLUGIN_DAEMON_KEY=$(hex)
     PLUGIN_DIFY_INNER_API_KEY=$(hex)
+    ELASTICSEARCH_PASSWORD=$(hex)
     EOF
       )
     fi
 
     # 3) Publish only nginx, and only on the workspace's loopback. The inner daemon shares
     #    the workspace's network namespace, so 0.0.0.0 would be reachable from other
-    #    containers on the host bridge. The plugin debugging port is not published.
+    #    containers on the host bridge. The plugin debugging port and Elasticsearch (9200)
+    #    are not published.
     cat > "$DIR/docker-compose.override.yaml" <<'EOF'
     services:
       nginx:
@@ -180,11 +231,26 @@ resource "coder_script" "dify" {
           - "127.0.0.1:$${EXPOSE_NGINX_PORT:-8080}:$${NGINX_PORT:-80}"
       plugin_daemon:
         ports: !reset []
+      elasticsearch:
+        ports: !reset []
     EOF
+
+    # 3b) Single sign-on module (sso/ in the template). It puts a gateway in front of Dify's
+    #     nginx; opening the app signs in as the workspace owner. See sso/README.md.
+    SSO_DIR="$HOME/dify-sso"
+    export SSO_DIR DIFY_DIR="$DIR" DIFY_URL="http://127.0.0.1:$PORT"
+    if [ "${var.sso_enabled}" = true ]; then
+      mkdir -p "$SSO_DIR"
+      ${local.sso_write}
+      chmod +x "$SSO_DIR/install.sh"
+      bash "$SSO_DIR/install.sh" configure
+    elif [ -f "$SSO_DIR/install.sh" ]; then
+      bash "$SSO_DIR/install.sh" disable
+    fi
 
     # 4) Start (or reconcile) the stack and wait for the console API.
     cd "$DIR"
-    docker compose -p dify up -d
+    docker compose -p dify up -d --remove-orphans
     for _ in $(seq 1 120); do
       curl -fsS -o /dev/null "http://127.0.0.1:$PORT/console/api/setup" && break
       sleep 5
@@ -192,6 +258,9 @@ resource "coder_script" "dify" {
     curl -fsS "http://127.0.0.1:$PORT/console/api/setup"
     echo
     echo "Dify is up on 127.0.0.1:$PORT"
+    if [ "${var.sso_enabled}" = true ]; then
+      bash "$SSO_DIR/install.sh" bootstrap
+    fi
   EOT
 }
 

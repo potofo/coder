@@ -1,13 +1,14 @@
 # Dify on Coder 実装計画
 
-[構成案（README）](README.md) と [フィジビリティ調査](research/feasibility.md) を前提に、次の 2 段階で検証と実装を進める。
+[構成案（README）](README.md) と [フィジビリティ調査](research/feasibility.md) を前提に、次の 3 段階で検証と実装を進める。
 
 1. **フェーズ 1：素の Dify（最新リリース）を Coder のテンプレートで動かす。** Dify は改造しない。
 2. **フェーズ 2：SSO モジュールを差し込む。** Coder のログイン（Entra ID の OIDC）で得た JWT の UPN を引き継ぎ、Dify へのサインインを追加の入力なしで済ませる。
+3. **フェーズ 3：Dify のデータストアを Weaviate から Elasticsearch（日本語向け、kuromoji）に変える。** 日本語の文書の全文検索とハイブリッド検索で、形態素解析を効かせる。
 
 APIM 連携（README の「認証プロキシ」）と 2 人分の容量測定は、この計画の後に行う。
 
-**ステータス：計画。どのフェーズも未着手。**
+**ステータス：フェーズ 1 から 3 を 2026-12-05 に実施し、合格。APIM 連携と 2 人分の容量測定は未着手。**
 
 ## 前提（2026-12-05 時点で確認したこと）
 
@@ -42,8 +43,8 @@ Coder 上のテンプレート名は `dify` とする。既存の `docker` テ�
 | # | 論点 | 選択肢 | 推奨 |
 |---|---|---|---|
 | D1 | Dify の画面の公開方式 | A1-a、A1-b、A2、B、C の 5 案。各案の内容、必要なもの、選び方の目安は [Coder ワイルドカード URL 手順書](../../coder/coderワイルドカードURL手順書.md) の §1.5 | **A1-a に決定し、実施済み（2026-12-05）**：`*.coder.<公開ドメイン>` を別の CloudFront 配信で公開する。会社などの環境でワイルドカード証明書を発行できない場合は、§1.5 の目安で A2 か C を選ぶ |
-| D2 | SSO モジュールの方式 | A：Dify を改造せず、ゲートウェイが Dify のログイン API を代行する。B：Dify の API をフォークし、信頼するヘッダーでセッションを発行するエンドポイントを足す。C：Dify の OAuth ログインに Entra の OIDC プロバイダーを足す | **A を先に検証し、成立しなければ B**。C は理由をフェーズ 2 に記す |
-| D3 | 管理者が他人の Dify に入れることの扱い | Coder の Owner はほかの人のワークスペースの App も開ける。SSO を入れると、開いた Owner がその人の Dify アカウントとしてサインインされる | フェーズ 2 で実際の挙動を確かめ、`CODER_DISABLE_OWNER_WORKSPACE_ACCESS` を使うか、Coder の OAuth2 プロバイダーでゲートウェイが開いた人を確かめるか（フェーズ 2 の「#31633 との関係」）を決める |
+| D2 | SSO モジュールの方式 | A：Dify を改造せず、ゲートウェイが Dify のログイン API を代行する。B：Dify の API をフォークし、信頼するヘッダーでセッションを発行するエンドポイントを足す。C：Dify の OAuth ログインに Entra の OIDC プロバイダーを足す | **A に決定し、実施済み（2026-12-05）**。SSO モジュール（`templates/dify-on-coder/sso/`）として実装し、Dify は改造していない。UPN の取り出しは U1（アクセストークンのクレーム）。結果は [phase2-手順書_実行結果.md](phase2-手順書_実行結果.md) |
+| D3 | 管理者が他人の Dify に入れることの扱い | Coder の Owner はほかの人のワークスペースの App も開ける。SSO を入れると、開いた Owner がその人の Dify アカウントとしてサインインされる | フェーズ 2 で実際の挙動を確かめ、`CODER_DISABLE_OWNER_WORKSPACE_ACCESS` を使うか、Coder の OAuth2 プロバイダーでゲートウェイが開いた人を確かめるか（フェーズ 2 の「#31633 との関係」）を決める。**2026-12-05：受け入れる**（Owner は管理者として信頼する。今の利用者は Owner 自身だけ。利用者が増えるときに見直す） |
 
 ## フェーズ 1：素の Dify をテンプレートで動かす
 
@@ -114,6 +115,8 @@ Coder 上のテンプレート名は `dify` とする。既存の `docker` テ�
 
 ## フェーズ 2：SSO モジュールを差し込む
 
+実装手順は [phase2-手順書.md](phase2-手順書.md)。SSO の部分は、持ち運べるモジュール（`templates/dify-on-coder/sso/`）にまとめる。
+
 ### 目指す動作
 
 1. 利用者が Entra でサインインして Coder に入る（いまと同じ）。
@@ -178,14 +181,14 @@ A を先に試し、ログイン API の都合で成立しない、またはパ�
 
 ### 手順
 
-- [ ] 2-1 本人のトークンで `GET /api/v2/users/oidc-claims` を呼び、`upn`、`preferred_username`、`email` の有無と値を記録する。`oidc_access_token` のペイロードも同様に確認する。必要なら Entra に `upn` のオプション要求を加える。
-- [ ] 2-2 U2（だめなら U1）で UPN を取り出し、ワークスペースの環境変数 `DIFY_SSO_UPN` に渡すところまでをテンプレートに実装する。
-- [ ] 2-3 フェーズ 1 で固定した版の Dify のソースで、セットアップ API とログイン API の入出力（パスワードの形式、Cookie の名前と属性、CSRF トークン）を確認し、記録する。
-- [ ] 2-4 起動処理に、UPN を Email とする管理者の自動作成を加える（初回だけ。既存の管理者がいるワークスペースは作り直さない）。
-- [ ] 2-5 `dify-sso`（方式 A）を実装する。言語とイメージは、ワークスペースに追加の言語処理系を入れずに済むもの（nginx と小さな Go か Python のプログラム、または OpenResty）から、2-3 の結果に合わせて選ぶ。
-- [ ] 2-6 下の合格条件を確かめる。成立しなければ方式 B に切り替え、2-5 からやり直す。
-- [ ] 2-7 D3（Owner が他人の App を開いた場合）の挙動を確かめ、対処を決める。Coder の OAuth2 プロバイダーを使う案は、その時点の Coder の版で使えるか、有償プランが要るかを先に確かめる。
-- [ ] 2-8 結果を `results/phase2.md` に記録し、README と feasibility.md の SSO の記述を更新する。
+- [x] 2-1 本人のトークンで `GET /api/v2/users/oidc-claims` を呼び、`upn`、`preferred_username`、`email` の有無と値を記録する。`oidc_access_token` のペイロードも同様に確認する。必要なら Entra に `upn` のオプション要求を加える。
+- [x] 2-2 U2（だめなら U1）で UPN を取り出し、ワークスペースの環境変数 `DIFY_SSO_UPN` に渡すところまでをテンプレートに実装する。
+- [x] 2-3 フェーズ 1 で固定した版の Dify のソースで、セットアップ API とログイン API の入出力（パスワードの形式、Cookie の名前と属性、CSRF トークン）を確認し、記録する。
+- [x] 2-4 起動処理に、UPN を Email とする管理者の自動作成を加える（初回だけ。既存の管理者がいるワークスペースは作り直さない）。
+- [x] 2-5 `dify-sso`（方式 A）を実装する。言語とイメージは、ワークスペースに追加の言語処理系を入れずに済むもの（nginx と小さな Go か Python のプログラム、または OpenResty）から、2-3 の結果に合わせて選ぶ。
+- [x] 2-6 下の合格条件を確かめる。成立しなければ方式 B に切り替え、2-5 からやり直す。
+- [x] 2-7 D3（Owner が他人の App を開いた場合）の挙動を確かめ、対処を決める。Coder の OAuth2 プロバイダーを使う案は、その時点の Coder の版で使えるか、有償プランが要るかを先に確かめる。
+- [x] 2-8 結果を `results/phase2.md` に記録し、README と feasibility.md の SSO の記述を更新する。
 
 ### フェーズ 2 の合格条件
 
@@ -194,6 +197,65 @@ A を先に試し、ログイン API の都合で成立しない、またはパ�
 3. 別ユーザーと未ログインの利用者は、`/sso/login` を含め Dify に到達できない。
 4. 自動作成のパスワードや共有秘密が、テンプレート、Coder のビルドログ、ワークスペースの起動ログに出ていない。
 5. Entra でアカウントを無効にした利用者は、Coder のセッションが切れた時点で Dify にも入れなくなる。
+
+## フェーズ 3：データストアを Elasticsearch（日本語、kuromoji）に変える
+
+実装手順は [phase3-手順書.md](phase3-手順書.md)。D4 から D6 は、手順書の §1.2 のとおり決めて進める（D4 は運用者が手順の中で埋め込み API を用意する）。
+
+### 目指す動作
+
+1. 新しいワークスペースの Dify は、ナレッジのベクトルストアに Weaviate ではなく Elasticsearch を使う。
+2. Elasticsearch には日本語の解析器（kuromoji の形態素解析と ICU の正規化）が入り、ナレッジの本文はその解析器で索引される。日本語の全文検索とハイブリッド検索で、語の活用（「走った」と「走る」）や表記の揺れ（全角と半角）を吸収してヒットする。
+3. Elasticsearch のポートはワークスペースの外に出ず、パスワードはワークスペースごとに生成する。
+4. ワークスペースの停止と起動、テンプレートの更新の後も、索引が残る。
+
+### 前提（2026-12-05 に Dify 1.20.0 のソースとホストで確認）
+
+| 項目 | 内容 | 根拠 |
+|---|---|---|
+| 公式の対応 | `VECTOR_STORE=elasticsearch-ja` と、Compose のプロファイル `elasticsearch-ja` が標準で用意されている。プロファイルで起動するのは `elasticsearch` だけ（Kibana は `elasticsearch` のプロファイルだけで起動し、`-ja` では起動しない） | `docker/docker-compose.yaml`、`envs/vectorstores/elasticsearch-ja.defaults` |
+| 版とイメージ | `docker.elastic.co/elasticsearch/elasticsearch:8.14.3`。単一ノード、セキュリティ有効（ユーザー `elastic`）、HTTP の TLS なし | 同上 |
+| 日本語の解析器 | コンテナの起動時に、エントリポイントが `analysis-icu` と `analysis-kuromoji` のプラグインを入れる（入っていなければ。インターネットに出る）。索引は `ja_analyzer`（文字の正規化 `icu_normalizer`、`kuromoji_iteration_mark`、トークナイザー `kuromoji_tokenizer`、フィルター `kuromoji_baseform`、`kuromoji_part_of_speech`、`kuromoji_number`、`kuromoji_stemmer` など）で、本文の索引と検索の両方に使う | `docker/elasticsearch/docker-entrypoint.sh`、`api/providers/vdb/vdb-elasticsearch/.../elasticsearch_ja_vector.py` |
+| メモリ | Compose で上限 2 GiB（`deploy.resources.limits.memory: 2g`）。Weaviate（待機中 40 MiB）より大幅に増える | `docker-compose.yaml`、[リソースのレポート](reports/dify-p2_リソース使用量_2026-12-05.md) |
+| 公開ポート | 既定で `9200` を公開する（`${ELASTICSEARCH_PORT:-9200}:9200`）。ワークスペースの名前空間で `0.0.0.0` に出るので、テンプレートの上書きで外す必要がある（フェーズ 1 の plugin_daemon の 5003 と同じ扱い） | `docker-compose.yaml` |
+| パスワード | 既定は `elastic`（`ELASTICSEARCH_PASSWORD`）。ワークスペースごとに生成して `.env` に書く必要がある | `envs/vectorstores/elasticsearch.defaults` |
+| ホストのカーネル | Elasticsearch は `vm.max_map_count` 262144 以上を求める。このホストは 1048576 で満たしている（dind はホストのカーネルを共有する） | `sysctl vm.max_map_count` |
+| ベクトルストアを使う索引 | ベクトルストアを使うのは、インデックス方法「高品質」（埋め込みモデルが要る）のナレッジだけ。「経済的」はキーワードの表（jieba）で、Elasticsearch を使わない | フェーズ 1 の 7-3 の確認 |
+| 既存のナレッジ | `VECTOR_STORE` を変えても、既存のナレッジは作ったときのストアを使い続ける。移すには `flask vdb-migrate --scope knowledge`（埋め込みを作り直す） | `docker/README.md`、`api/commands/vector.py` |
+
+### 判断が必要な点
+
+| # | 論点 | 選択肢 | 推奨 |
+|---|---|---|---|
+| D4 | 検証に使う埋め込みモデル | A：APIM 経由の埋め込みモデル（APIM 連携を先に行う）。B：検証用に、別の OpenAI 互換の埋め込み API の鍵を一時的に使う。C：ワークスペースの中で埋め込みモデルを動かす（Ollama など。CPU とメモリを使う） | **2026-12-05：B 相当で実施**（運用者が OpenRouter 経由の `openai/text-embedding-3-large` を登録した）。APIM 連携の後に A に切り替える。当初の推奨：**A**。ただし APIM 連携が先に要る。急ぐなら B で検証し、APIM に切り替える |
+| D5 | Weaviate の扱い | A：新しいワークスペースでは Weaviate を起動しない（プロファイルから外す）。B：両方を起動する（既存のナレッジのため） | **A に決定し、実施済み（2026-12-05）**。既存のワークスペース（`dify-p2`）は変えていない（移すなら `vdb-migrate` か作り直し） |
+| D6 | kuromoji のプラグインの入れ方 | A：Dify の公式のとおり、コンテナの起動時に入れる。B：プラグインを入れたイメージを作る | **A に決定し、実施済み（2026-12-05）**。作り直しで 24 秒（プラグインを取り直す）、ワークスペースの停止と起動では取り直さない。問題がないので A のまま。コンテナを作り直すたび（設定の変更、版の更新）に取得し直すので、インターネットへの依存は残る |
+
+### テンプレートの変更（案）
+
+- 変数 `vector_store`（`weaviate` か `elasticsearch-ja`、既定は `elasticsearch-ja`）。起動スクリプトが `.env` を初めて作るときに使う。既存のワークスペースの `.env` は書き換えない（ナレッジのストアが変わってしまうため）。
+- `.env` に `VECTOR_STORE=elasticsearch-ja`、`COMPOSE_PROFILES=elasticsearch-ja,postgresql,collaboration`、生成した `ELASTICSEARCH_PASSWORD` を書く。
+- `docker-compose.override.yaml` に `elasticsearch: ports: !reset []` を足す。
+- フェーズ 1 の手順 6 の「既定のパスワードが使われていない」の確認に、`elastic` を足す。
+
+### 手順
+
+- [x] 3-1 D4 から D6 を決める。D4 が A なら、APIM 連携を先に行う。
+- [x] 3-2 検証用のワークスペースの中で、`elasticsearch-ja` のプロファイルを手で起動し、プラグインの導入、`_analyze` API での kuromoji の分割（例：「東京都に住んでいます」）、メモリ、起動時間を確かめる（テンプレートを変える前の下調べ）。
+- [x] 3-3 テンプレートに上の変更を入れる（フェーズ 1 の付録 A と同じく手順書にまとめ、ドライランで検証してから実施する）。
+- [x] 3-4 新しいワークスペースを作り、Elasticsearch が healthy、プラグインが 2 つ入っている、9200 番がワークスペースの外に出ていない、パスワードが既定でないことを確かめる。
+- [x] 3-5 埋め込みモデルを設定し、「高品質」のナレッジに日本語の文書を取り込む。Elasticsearch の索引の設定（`ja_analyzer`）を確かめ、全文検索、ベクトル検索、ハイブリッド検索の検索テストで、活用形や表記の揺れを含む語がヒットすることを確かめる。比較のため、同じ文書を Weaviate のワークスペースでも検索する。
+- [x] 3-6 停止と起動、テンプレートの更新の後に、索引が残ること。コンテナを作り直したときのプラグインの再取得の時間を記録する。
+- [x] 3-7 リソースを測る（[リソースのレポート](reports/dify-p2_リソース使用量_2026-12-05.md) と同じ方法）。1 人分のメモリの増分を記録し、容量の見込みを更新する。
+- [ ] 3-8 既存のワークスペース（`dify-p2`）を移す場合は、`vdb-migrate` を試す（D5）。結果を記録し、README とテンプレートのパッケージを更新する。（2026-12-05：README とパッケージは更新した。`dify-p2` の移行は行っていない）
+
+### フェーズ 3 の合格条件
+
+1. 新しいワークスペースで、手作業なしに Elasticsearch（kuromoji と ICU 入り）で Dify が起動する。Weaviate は起動しない。
+2. 日本語の文書の検索テストで、kuromoji の効果（活用形、表記の揺れ）が確かめられる。
+3. Elasticsearch に、ワークスペースの外から届かない。パスワードはワークスペースごとに違う。
+4. 停止と起動、更新の後も索引が残る。
+5. 1 人分のメモリの増分が記録され、ホストの容量の見込みに反映されている。
 
 ## リスクと未確認事項
 
@@ -204,3 +266,7 @@ A を先に試し、ログイン API の都合で成立しない、またはパ�
 | Dify の版の更新 | ログイン API や compose の変更で、起動処理や方式 A が壊れる | 版を固定し、上げるときは合格条件を再試験する |
 | `oidc_access_token` と `oidc-claims` の鮮度 | ビルド時の値なので、Entra 側で UPN を変えても次のビルドまで反映されない | 2-1、2-2 |
 | ワイルドカード URL の導入 | 前段（CloudFront、ACM、Route53、nginx）の変更が要る | D1 |
+| Elasticsearch のメモリ | 上限 2 GiB。1 人分のメモリが最大で約 2 GiB 増え、ホストに載せられる人数が大きく減る（今の見込みは約 12 人分） | 3-2、3-7 |
+| kuromoji のプラグインの取得 | コンテナを作り直すたびにインターネットから取得する。取得できないと Elasticsearch が起動せず、Dify のナレッジが使えない | 3-6（D6） |
+| 埋め込みモデルへの依存 | Elasticsearch を使うのは「高品質」のナレッジだけで、埋め込みモデルが要る。フェーズ 3 の検証は、モデルの接続（APIM 連携など）に依存する | 3-1（D4） |
+| 既存のナレッジの移行 | ストアを変えても既存のナレッジは移らない。`vdb-migrate` は埋め込みを作り直すので、時間とモデルの利用料がかかる | 3-8（D5） |

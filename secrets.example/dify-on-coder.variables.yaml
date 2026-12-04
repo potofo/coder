@@ -4,3 +4,5 @@ dind_bridge_ip: "<inner Docker bridge address, e.g. a /24 that does not overlap 
 dind_address_pool: "<inner Docker address pool base, e.g. a /16>"
 dify_version: "1.20.0"
 dify_app_enabled: false
+sso_enabled: false   # true: sign in to Dify as the workspace owner (sso/)
+vector_store: elasticsearch-ja   # or weaviate; used only when a workspace first creates ~/dify/.env

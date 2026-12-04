@@ -1,0 +1,29 @@
+# Adds the single sign-on gateway and helper to Dify's Compose project.
+# Listed last in COMPOSE_FILE (see install.sh). Paths are absolute because the
+# workspace's dockerd resolves bind mounts and has the home volume at /home/coder.
+services:
+  # The gateway takes over the published port, so Dify's nginx is no longer published.
+  nginx:
+    ports: !reset []
+
+  sso_gateway:
+    image: nginx:1.27.5
+    restart: always
+    ports:
+      - "127.0.0.1:${EXPOSE_NGINX_PORT:-8080}:80"
+    volumes:
+      - /home/coder/dify-sso/gateway.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - nginx
+      - sso
+
+  sso:
+    image: python:3.12-alpine
+    restart: always
+    command: ["python", "-u", "/app/sso.py"]
+    environment:
+      SSO_UPN: "${DIFY_SSO_UPN:?set DIFY_SSO_UPN in .env}"
+      SSO_SECRET_FILE: /run/dify-sso/admin.json
+    volumes:
+      - /home/coder/dify-sso/sso.py:/app/sso.py:ro
+      - /home/coder/dify-sso/secret:/run/dify-sso:ro

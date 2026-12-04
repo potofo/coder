@@ -17,7 +17,7 @@
 | `dind_bridge_ip` | ワークスペースの中の Docker のブリッジ（`dockerd --bip`） |
 | `dind_address_pool` | ワークスペースの中の Docker のアドレスプール（`dockerd --default-address-pool base=…,size=24`） |
 | `dify_version` | 取得する Dify のリリースタグ |
-| `dify_app_enabled` | サブドメイン型の Coder App「Dify」を出す（既定 `false`）。`CODER_WILDCARD_ACCESS_URL` が前提。それまでは `coder port-forward <ワークスペース> --tcp 18080:8080` で開く |
+| `dify_app_enabled` | サブドメイン型の Coder App「Dify」を出す（既定 `false`）。`CODER_WILDCARD_ACCESS_URL` が前提（このホストでは 2026-12-05 に設定し、`true` で運用）。`false` のときは VS Code のポート転送か `coder port-forward <ワークスペース> --tcp 18080:8080` で開く |
 
 値は `secrets/dify-on-coder.variables.yaml`（Git の対象外）に置く。見本は [`../../secrets.example/dify-on-coder.variables.yaml`](../../secrets.example/dify-on-coder.variables.yaml)。
 

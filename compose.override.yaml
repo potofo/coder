@@ -21,6 +21,7 @@ services:
       # compose.yaml の environment が "${CODER_ACCESS_URL}" を持ち、env_file より優先されるため、
       # env_file ではなく変数の展開（secrets/compose.env）で渡す。
       CODER_ACCESS_URL: "${CODER_ACCESS_URL:?set CODER_ACCESS_URL in secrets/compose.env}"
+      CODER_WILDCARD_ACCESS_URL: "${CODER_WILDCARD_ACCESS_URL:?set CODER_WILDCARD_ACCESS_URL in secrets/compose.env}"   # サブドメイン型のアプリ（*.coder、別の CloudFront 配信）
       CODER_PROXY_TRUSTED_HEADERS: "X-Forwarded-For"
       CODER_PROXY_TRUSTED_ORIGINS: "${CODER_PROXY_TRUSTED_ORIGINS:?set CODER_PROXY_TRUSTED_ORIGINS in secrets/compose.env}"
       CODER_SECURE_AUTH_COOKIE: "true"

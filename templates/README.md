@@ -49,7 +49,7 @@ coder templates push docker -d templates/coderserver-with-ai \
 | 項目 | 内容 |
 |---|---|
 | Coder 上の名前 | `dify`（表示名「Dify」） |
-| 版 | `p1-dify-1.20.0-r2`（2026-12-05）。Dify 1.20.0。中身は [`dify-on-coder/`](dify-on-coder/) と同じ |
-| 状態 | 検証中（フェーズ 1）。画面は `coder port-forward <ワークスペース> --tcp 18080:8080` で開く |
+| 版 | `p1-dify-1.20.0-app`（2026-12-05）。Dify 1.20.0。中身は [`dify-on-coder/`](dify-on-coder/) と同じ |
+| 状態 | 検証中（フェーズ 1）。`dify_app_enabled = true`。ワークスペースの画面の「Dify」ボタン（`*.coder.<公開ドメイン>` のサブドメイン型のアプリ）で開く |
 
 変数、反映の手順、既知の制約は [`dify-on-coder/README.md`](dify-on-coder/README.md)。値は `secrets/dify-on-coder.variables.yaml`（Git の対象外）、見本は [`../secrets.example/dify-on-coder.variables.yaml`](../secrets.example/dify-on-coder.variables.yaml)。経緯は [`../operations/templates/dify-on-coder/phase1-手順書_実行結果.md`](../operations/templates/dify-on-coder/phase1-手順書_実行結果.md)。

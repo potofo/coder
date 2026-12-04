@@ -381,11 +381,11 @@ docker system df -v | grep -E "coder-.*-(home|dind)\b"
 
 ## 11. 手順 10：Coder App（D1 が決まってから。plan 1-6）
 
-D1 が A（ワイルドカード URL）に決まり、前段と `CODER_WILDCARD_ACCESS_URL` の準備が終わってから行う。前段の変更は別の手順書で行う。
+D1 が A（ワイルドカード URL）に決まり、前段と `CODER_WILDCARD_ACCESS_URL` の準備が終わってから行う。前段の変更は別の手順書で行う。2026-12-05 に A1-a で準備し、この手順は [Coder ワイルドカード URL 手順書](../../coder/coderワイルドカードURL手順書.md) の手順 8 として実施した（版 `p1-dify-1.20.0-app`）。
 
 1. `secrets/dify-on-coder.variables.yaml` の `dify_app_enabled` を `true` にし、手順 4 のとおり push する。
 2. 運用者がワークスペースを Update し、ワークスペースの画面に「Dify」が出て、ヘルスチェックが healthy になることを確かめる。
-3. 「Dify」を開いて手順 7 の 7-1 のアカウントでサインインできること（§8.1 で作った場合は `~/dify-p1-admin.txt` の値）、別ユーザー（Coder の Member のテスト用ユーザー）と未ログインのブラウザでは開けないことを確かめる。
+3. 「Dify」を開いて手順 7 の 7-1 のアカウントでサインインできること（§8.1 で作った場合は `~/dify-p1-admin.txt` の値）、別ユーザーと未ログインでは開けないことを確かめる。別ユーザーは `claude-operator` のトークンで確かめられる（`curl -H "Coder-Session-Token: …"` で「Application Not Found」の 404）。未ログインは `coder.<公開ドメイン>/api/v2/applications/auth-redirect` への 303 になる。
 
 D1 が B（パス型）になった場合は、Dify の Web のベースパス対応をソースで確かめてから、この手順を書き直す。
 

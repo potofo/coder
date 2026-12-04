@@ -76,6 +76,7 @@
 | `group_add` | `"983"` | Docker ソケットを使うため（ホストの docker グループ）。upstream の `compose.yaml` は変えない |
 | `ports: !override` | `"0.0.0.0:7080:7080"` | IPv4 だけに公開する（IPv6 の素通りを防ぐ） |
 | `CODER_ACCESS_URL` | `https://coder.<公開ドメイン>`（`secrets/compose.env`） | |
+| `CODER_WILDCARD_ACCESS_URL` | `*.coder.<公開ドメイン>`（`secrets/compose.env`、2026-12-05） | サブドメイン型のワークスペースのアプリ（テンプレート `dify` の「Dify」など）。[coderワイルドカードURL手順書.md](coderワイルドカードURL手順書.md) |
 | `CODER_PROXY_TRUSTED_HEADERS` / `_ORIGINS` | `X-Forwarded-For` / `<WireGuard通信IP(Lightsail)>/32`（`secrets/compose.env`） | Lightsail からの `X-Forwarded-For` だけを信用する |
 | `CODER_SECURE_AUTH_COOKIE` / `CODER_STRICT_TRANSPORT_SECURITY` | `true` / `31536000` | |
 | `CODER_DERP_FORCE_WEBSOCKETS` | `true` | CloudFront は WebSocket 以外の Upgrade を通さない |
@@ -167,6 +168,7 @@ hermes の作業フォルダ（ホストの `<共有の作業フォルダ(ホス
 | Route53 | `coder.<公開ドメイン>` の A と AAAA（CloudFront へのエイリアス） | [01-route53.md](../reference/aws/01-route53.md) |
 | CloudFront | 代替ドメイン名に `coder.<公開ドメイン>`。`Managed-CachingDisabled`、`Managed-AllViewer`。`X-Origin-Verify` を付ける | [03-cloudfront.md](../reference/aws/03-cloudfront.md) |
 | Lightsail nginx | `coder.<公開ドメイン>` → `http://<WireGuard通信IP(自宅サーバー)>:7080`。`proxy_buffering off`、タイムアウト 3600 秒、`client_max_body_size 0`、WebSocket 対応、`X-Forwarded-For` は上書きしない | [05-lightsail-frontstack.md](../reference/aws/05-lightsail-frontstack.md) |
+| ワークスペースのアプリ（`*.coder`、2026-12-05） | ACM（us-east-1）の証明書 `*.coder.<公開ドメイン>`（ID `<ACM証明書ID(coderアプリ)>`、DNS 検証の CNAME は自動更新のため残す）。CloudFront の**別の配信** `<CloudFront配信ID(coderアプリ)>`（`<CloudFront配信ドメイン(coderアプリ)>.cloudfront.net`。オリジン、`X-Origin-Verify`、ポリシーは上の配信と同じ）。Route53 の `*.coder.<公開ドメイン>` の A と AAAA。Lightsail nginx の `server_name *.coder.<公開ドメイン>` のブロック（中身は coder と同じ、Hermes の location はなし）。既存の配信と証明書は変えていない | [coderワイルドカードURL手順書.md](coderワイルドカードURL手順書.md)、[実行結果](coderワイルドカードURL手順書_実行結果.md) |
 
 ---
 

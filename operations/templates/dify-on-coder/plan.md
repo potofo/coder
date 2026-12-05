@@ -28,8 +28,9 @@ APIM 連携（README の「認証プロキシ」）と 2 人分の容量測定�
 
 | 場所 | 内容 |
 |---|---|
-| `templates/dify-on-coder/` | テンプレート本体（`main.tf` ほか）。`templates/coderserver-with-ai/` と同じ扱いにする |
-| `templates/dify-on-coder/sso/` | フェーズ 2 の SSO モジュール（ゲートウェイの設定とコード） |
+| `templates/dify-on-coder/src/` | テンプレートのマスタ（`main.tf`、`.terraform.lock.hcl`）。`templates/coderserver-with-ai/` と同じ扱いにする。2026-12-05 に `templates/dify-on-coder/` の直下から移した。フェーズ 1 から 3 の手順書と記録は移す前の場所で書いているので、`templates/dify-on-coder/src/` に読み替える |
+| `templates/dify-on-coder/src/sso/` | フェーズ 2 の SSO モジュール（ゲートウェイの設定とコード） |
+| `templates/dify-on-coder/dist/` | 配布用の zip（画面から読み込む zip と、別のマシンへ持ち運ぶ zip）。`src/` から作る |
 | `secrets.example/dify-on-coder.variables.yaml` | テンプレート変数の見本。実値は `secrets/`（Git の対象外） |
 | `operations/templates/dify-on-coder/` | この計画、検証記録（`results/phase1.md`、`results/phase2.md`）、README の更新 |
 | `templates/README.md` | テンプレート一覧に `dify-on-coder` を追記 |

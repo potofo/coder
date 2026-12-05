@@ -8,7 +8,7 @@
 |---|---|
 | Coder 上の名前 | `docker`（名前は変えていない） |
 | 写し元の版 | `ja-locale-21-guide-kiro-vscode`（2026-11-28）。`ja-locale-18-guide-version` を Coder のデータベースから取り出し、共有の作業フォルダのマウント（`ja-locale-19-workspace-mount`）、Kiro for VS Code（`ja-locale-20-kiro-ext`）、チュートリアルの Kiro for VS Code の手順（`ja-locale-21-guide-kiro-vscode`）を足したもの |
-| Coder 上の版との違い | ホスト固有の値を Terraform の変数にした。変数に実値を入れると、Coder 上の版と同じ内容になる（2026-11-28 に確認）。Coder 上の版は変数化していない |
+| Coder 上の版 | `ja-locale-22-readme-hermes`（2026-12-05）。この写しを変数化したまま push した版で、README を日本語にし、Hermes Agent をサブスクリプションで使う手順を足した。変数の値は push の前に、変数化する前の版の値と同じであることを確かめた |
 
 ### 変数
 
@@ -29,7 +29,7 @@
 
 ### Coder に反映する
 
-この写しを Coder に push すると、Coder 上の版が変数化された版に置き換わる（値が同じなら、ワークスペースの動作は変わらない）。
+変数ファイルを渡して push する。
 
 ```sh
 cd /docker/coder
@@ -49,7 +49,7 @@ coder templates push docker -d templates/coderserver-with-ai \
 | 項目 | 内容 |
 |---|---|
 | Coder 上の名前 | `dify`（表示名「Dify」） |
-| 版 | `p3-dify-1.20.0-es`（2026-12-05）。Dify 1.20.0。中身は [`dify-on-coder/`](dify-on-coder/) と同じ |
-| 状態 | 検証中（フェーズ 3）。`vector_store = elasticsearch-ja`（新しいワークスペースのナレッジは Elasticsearch と kuromoji）、`dify_app_enabled = true`、`sso_enabled = true`（「Dify」ボタンで持ち主のアカウントにサインインする。`sso/` のモジュール）。ワークスペースの画面の「Dify」ボタン（`*.coder.<公開ドメイン>` のサブドメイン型のアプリ）で開く |
+| 版 | `p3-dify-1.20.0-es-docs`（2026-12-05）。Dify 1.20.0。中身は [`dify-on-coder/src/`](dify-on-coder/src/) と README（`p3-dify-1.20.0-es` と `main.tf` は同じで、README を足した版） |
+| 状態 | フェーズ 1 から 3 の検証を終えた（2026-12-05）。Coder の画面の説明文は「利用者ごとの Dify Community Edition。Coder のサインイン（Entra ID）を引き継ぎ、作った人が Owner の自分専用の Dify に「Dify」ボタンで入れる。ナレッジは Elasticsearch（日本語検索）。」。`vector_store = elasticsearch-ja`（新しいワークスペースのナレッジは Elasticsearch と kuromoji）、`dify_app_enabled = true`、`sso_enabled = true`（「Dify」ボタンで持ち主のアカウントにサインインする。`sso/` のモジュール）。ワークスペースの画面の「Dify」ボタン（`*.coder.<公開ドメイン>` のサブドメイン型のアプリ）で開く |
 
 変数、反映の手順、既知の制約は [`dify-on-coder/README.md`](dify-on-coder/README.md)。値は `secrets/dify-on-coder.variables.yaml`（Git の対象外）、見本は [`../secrets.example/dify-on-coder.variables.yaml`](../secrets.example/dify-on-coder.variables.yaml)。経緯は [`../operations/templates/dify-on-coder/phase1-手順書_実行結果.md`](../operations/templates/dify-on-coder/phase1-手順書_実行結果.md)。

@@ -1,5 +1,5 @@
 # Copy to secrets/coderserver-with-ai.variables.yaml (chmod 600).
-# coder templates push <name> -d templates/coderserver-with-ai --variables-file secrets/coderserver-with-ai.variables.yaml
+# coder templates push <name> -d templates-backup/coderserver-with-ai --variables-file secrets/coderserver-with-ai.variables.yaml
 dind_bridge_ip: "<inner Docker bridge address, e.g. a /24 that does not overlap any host network>"
 dind_address_pool: "<inner Docker address pool base, e.g. a /16>"
 server_label: "<host server name shown in the workspace guide>"

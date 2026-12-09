@@ -1,5 +1,5 @@
 # Copy to secrets/dify-on-coder.variables.yaml (chmod 600).
-# coder templates push dify -d templates/dify-on-coder/src --variables-file secrets/dify-on-coder.variables.yaml
+# coder templates push dify -d templates-backup/dify-on-coder/src --variables-file secrets/dify-on-coder.variables.yaml
 dind_bridge_ip: "<inner Docker bridge address, e.g. a /24 that does not overlap any host network>"
 dind_address_pool: "<inner Docker address pool base, e.g. a /16>"
 dify_version: "1.20.0"

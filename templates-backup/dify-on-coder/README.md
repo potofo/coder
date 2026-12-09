@@ -56,14 +56,14 @@
 | `src/sso/` | SSO モジュール。`main.tf` が `${path.module}/sso/` から読む |
 | `dist/` | 配布用の zip と `.sha256`（`git add -f` で入れる） |
 
-テンプレートを変えるときは `src/` を直し、`dist/` の zip は `src/` から作り直す。2026-12-05 より前に書いたフェーズ 1 から 3 の手順書と記録は、移す前の場所（`templates/dify-on-coder/main.tf`、`templates/dify-on-coder/sso/`）で書いている。読み替えるときは `templates/dify-on-coder/src/` にする。
+テンプレートを変えるときは `src/` を直し、`dist/` の zip は `src/` から作り直す。フェーズ 1 から 3 の手順書と記録は、移す前の場所（`templates/dify-on-coder/main.tf`、`templates/dify-on-coder/sso/`）で書いている。2026-12-05 に `src/` に移し、2026-12-10 にフォルダの名前を `templates/` から `templates-backup/` に変えた。読み替えるときは `templates-backup/dify-on-coder/src/` にする。
 
 ## Coder に反映する
 
 `src/` をそのまま push する（`.terraform.lock.hcl` と `sso/` も一緒に入る）。
 
 ```sh
-coder templates push dify -d templates/dify-on-coder/src --variables-file secrets/dify-on-coder.variables.yaml
+coder templates push dify -d templates-backup/dify-on-coder/src --variables-file secrets/dify-on-coder.variables.yaml
 ```
 
 このホストでの push の手順（Coder のコンテナの中で実行する）は [フェーズ 1 実装手順書](../../operations/templates/dify-on-coder/phase1-手順書.md) の手順 3 と手順 4。
@@ -73,7 +73,7 @@ coder templates push dify -d templates/dify-on-coder/src --variables-file secret
 画面用の zip は、次のように `src/` から作る（`PKG` は版に合わせる）。
 
 ```sh
-cd templates/dify-on-coder
+cd templates-backup/dify-on-coder
 PKG=dify-on-coder-coder-upload-p3-dify-1.20.0-es.zip
 rm -f dist/$PKG
 (cd src && zip -X -r -q ../dist/$PKG main.tf .terraform.lock.hcl sso) && zip -X -q dist/$PKG README.md

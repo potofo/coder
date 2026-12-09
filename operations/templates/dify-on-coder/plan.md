@@ -17,7 +17,7 @@ APIM 連携（README の「認証プロキシ」）と 2 人分の容量測定�
 | ホスト | メモリ 62 GiB（空き約 43 GiB）、16 コア。README の「約 16 GB」は見込みで、実機はこれより大きい | `free -g`、`nproc` |
 | Coder のログイン | Entra ID の OIDC だけ。スコープは `openid,profile,email,offline_access` | [`compose.override.yaml`](../../../compose.override.yaml) |
 | ワイルドカード URL | 未設定（`CODER_WILDCARD_ACCESS_URL` なし）。サブドメイン型の Coder App は使えず、使えるのはパス型だけ | [`coder-public_handoff.md`](../../coder/coder-public_handoff.md) |
-| ワークスペース内の Docker | 既存テンプレート `coderserver-with-ai` は、特権の `docker:dind` サイドカーをワークスペースのネットワーク名前空間で動かしている。ホストの Docker ソケットは渡さない | [`templates/coderserver-with-ai/main.tf`](../../../templates/coderserver-with-ai/main.tf) |
+| ワークスペース内の Docker | 既存テンプレート `coderserver-with-ai` は、特権の `docker:dind` サイドカーをワークスペースのネットワーク名前空間で動かしている。ホストの Docker ソケットは渡さない | [`templates-backup/coderserver-with-ai/main.tf`](../../../templates-backup/coderserver-with-ai/main.tf) |
 | App プロキシ | Coder は App へのリクエストに利用者を示すヘッダーを付けない。`share = "owner"` で入口を本人に限定できるだけ | `coderd/workspaceapps/` |
 | App プロキシが取り除く Coder のトークン | Cookie は以前から取り除く。`Coder-Session-Token` ヘッダーと `coder_session_token` クエリパラメーターも、coder/coder#31633 から取り除く（破壊的変更）。`Authorization` ヘッダーと `access_token` は引き続き App に届く。稼働中の v2.39.1 には未収録で、v2.40.0 には収録済み。v2.39 系へは `release/2.39` に 2026-12-03 にバックポート済み（未リリース） | coder/coder#31633、`git merge-base` で確認 |
 | テンプレートで使える本人情報 | `data.coder_workspace_owner` の `email`、`name`、`oidc_access_token`（ビルド時の Entra のアクセストークン）、`session_token`（ビルドごとに発行される本人の Coder トークン） | `provisioner/terraform/provision.go` |
@@ -28,12 +28,12 @@ APIM 連携（README の「認証プロキシ」）と 2 人分の容量測定�
 
 | 場所 | 内容 |
 |---|---|
-| `templates/dify-on-coder/src/` | テンプレートのマスタ（`main.tf`、`.terraform.lock.hcl`）。`templates/coderserver-with-ai/` と同じ扱いにする。2026-12-05 に `templates/dify-on-coder/` の直下から移した。フェーズ 1 から 3 の手順書と記録は移す前の場所で書いているので、`templates/dify-on-coder/src/` に読み替える |
-| `templates/dify-on-coder/src/sso/` | フェーズ 2 の SSO モジュール（ゲートウェイの設定とコード） |
-| `templates/dify-on-coder/dist/` | 配布用の zip（画面から読み込む zip と、別のマシンへ持ち運ぶ zip）。`src/` から作る |
+| `templates-backup/dify-on-coder/src/` | テンプレートのマスタ（`main.tf`、`.terraform.lock.hcl`）。`templates-backup/coderserver-with-ai/` と同じ扱いにする。2026-12-05 に `templates/dify-on-coder/` の直下から `src/` に移し、2026-12-10 にフォルダの名前を `templates/` から `templates-backup/` に変えた。フェーズ 1 から 3 の手順書と記録は移す前の場所で書いているので、`templates-backup/dify-on-coder/src/` に読み替える |
+| `templates-backup/dify-on-coder/src/sso/` | フェーズ 2 の SSO モジュール（ゲートウェイの設定とコード） |
+| `templates-backup/dify-on-coder/dist/` | 配布用の zip（画面から読み込む zip と、別のマシンへ持ち運ぶ zip）。`src/` から作る |
 | `secrets.example/dify-on-coder.variables.yaml` | テンプレート変数の見本。実値は `secrets/`（Git の対象外） |
 | `operations/templates/dify-on-coder/` | この計画、検証記録（`results/phase1.md`、`results/phase2.md`）、README の更新 |
-| `templates/README.md` | テンプレート一覧に `dify-on-coder` を追記 |
+| `templates-backup/README.md` | テンプレート一覧に `dify-on-coder` を追記 |
 
 Coder 上のテンプレート名は `dify` とする。既存の `docker` テンプレートとそのワークスペースには手を入れない。
 
@@ -44,7 +44,7 @@ Coder 上のテンプレート名は `dify` とする。既存の `docker` テ�
 | # | 論点 | 選択肢 | 推奨 |
 |---|---|---|---|
 | D1 | Dify の画面の公開方式 | A1-a、A1-b、A2、B、C の 5 案。各案の内容、必要なもの、選び方の目安は [Coder ワイルドカード URL 手順書](../../coder/coderワイルドカードURL手順書.md) の §1.5 | **A1-a に決定し、実施済み（2026-12-05）**：`*.coder.<公開ドメイン>` を別の CloudFront 配信で公開する。会社などの環境でワイルドカード証明書を発行できない場合は、§1.5 の目安で A2 か C を選ぶ |
-| D2 | SSO モジュールの方式 | A：Dify を改造せず、ゲートウェイが Dify のログイン API を代行する。B：Dify の API をフォークし、信頼するヘッダーでセッションを発行するエンドポイントを足す。C：Dify の OAuth ログインに Entra の OIDC プロバイダーを足す | **A に決定し、実施済み（2026-12-05）**。SSO モジュール（`templates/dify-on-coder/sso/`）として実装し、Dify は改造していない。UPN の取り出しは U1（アクセストークンのクレーム）。結果は [phase2-手順書_実行結果.md](phase2-手順書_実行結果.md) |
+| D2 | SSO モジュールの方式 | A：Dify を改造せず、ゲートウェイが Dify のログイン API を代行する。B：Dify の API をフォークし、信頼するヘッダーでセッションを発行するエンドポイントを足す。C：Dify の OAuth ログインに Entra の OIDC プロバイダーを足す | **A に決定し、実施済み（2026-12-05）**。SSO モジュール（`templates-backup/dify-on-coder/sso/`）として実装し、Dify は改造していない。UPN の取り出しは U1（アクセストークンのクレーム）。結果は [phase2-手順書_実行結果.md](phase2-手順書_実行結果.md) |
 | D3 | 管理者が他人の Dify に入れることの扱い | Coder の Owner はほかの人のワークスペースの App も開ける。SSO を入れると、開いた Owner がその人の Dify アカウントとしてサインインされる | フェーズ 2 で実際の挙動を確かめ、`CODER_DISABLE_OWNER_WORKSPACE_ACCESS` を使うか、Coder の OAuth2 プロバイダーでゲートウェイが開いた人を確かめるか（フェーズ 2 の「#31633 との関係」）を決める。**2026-12-05：受け入れる**（Owner は管理者として信頼する。今の利用者は Owner 自身だけ。利用者が増えるときに見直す） |
 
 ## フェーズ 1：素の Dify をテンプレートで動かす
@@ -99,7 +99,7 @@ Coder 上のテンプレート名は `dify` とする。既存の `docker` テ�
 ### 手順
 
 - [x] 1-1 Dify の最新リリースタグを確認し、`docker compose config --services` で既定プロファイルのサービス一覧を記録する。
-- [x] 1-2 `templates/dify-on-coder/main.tf` を作る（ワークスペース、dind、ボリューム、起動スクリプト、メタデータ）。`terraform validate` を Coder のコンテナで通す。
+- [x] 1-2 `templates-backup/dify-on-coder/main.tf` を作る（ワークスペース、dind、ボリューム、起動スクリプト、メタデータ）。`terraform validate` を Coder のコンテナで通す。
 - [x] 1-3 `coder templates push dify` で載せ、検証用ワークスペースを作る（手順書では持ち主を `potofo` にした）。
 - [x] 1-4 `coder port-forward` で Dify を開き、初回セットアップ（管理者の作成）、モデルなしでのアプリ作成、ナレッジへの文書アップロード（埋め込みなしで保存できる範囲）を行う。
 - [x] 1-5 ワークスペースの停止と起動、テンプレートの版の更新の後に、管理者アカウント、アプリ、アップロードした文書が残ることを確かめる。
@@ -116,7 +116,7 @@ Coder 上のテンプレート名は `dify` とする。既存の `docker` テ�
 
 ## フェーズ 2：SSO モジュールを差し込む
 
-実装手順は [phase2-手順書.md](phase2-手順書.md)。SSO の部分は、持ち運べるモジュール（`templates/dify-on-coder/sso/`）にまとめる。
+実装手順は [phase2-手順書.md](phase2-手順書.md)。SSO の部分は、持ち運べるモジュール（`templates-backup/dify-on-coder/sso/`）にまとめる。
 
 ### 目指す動作
 

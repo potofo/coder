@@ -9,7 +9,7 @@
 | [`compose.override.yaml`](../compose.override.yaml) | このホスト固有の docker compose の設定（稼働中のファイルそのもの） |
 | [`ops/firewall.sh`](../ops/firewall.sh) | 7080 番をリバースプロキシからだけ受け付けるファイアウォール（`coder-firewall.service`） |
 | [`ops/render-secrets.sh`](../ops/render-secrets.sh) | 文書の秘匿値とプレースホルダーの相互変換、実値の残りの検査 |
-| [`templates/coderserver-with-ai/`](../templates/coderserver-with-ai/) | Coder のテンプレート（[`templates/README.md`](../templates/README.md)） |
+| [`templates-backup/coderserver-with-ai/`](../templates-backup/coderserver-with-ai/) | Coder のテンプレート（[`templates-backup/README.md`](../templates-backup/README.md)） |
 | [`secrets.example/`](../secrets.example/) | `secrets/`（Git の対象外）に置くファイルの見本 |
 | [`coder/`](coder/) | 構成、構築手順書、検証結果、実行結果、構成図 |
 | [`reference/`](reference/) | 構築手順書が参照する前段（AWS、Entra）とホストの文書の写し |

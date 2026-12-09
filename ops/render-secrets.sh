@@ -5,7 +5,7 @@
 #   ops/render-secrets.sh sanitize <file>...        ファイルの実値をプレースホルダーに置き換える（その場で書き換え）
 #   ops/render-secrets.sh render <src_dir> <out_dir> src_dir をコピーし、out_dir 側でプレースホルダーを実値に戻す
 #   ops/render-secrets.sh check [<path>...]          実値が残っていないか調べる。見つかれば 1 で終わる。
-#                                                    既定は compose.override.yaml、ops/、operations/、templates/、secrets.example/
+#                                                    既定は compose.override.yaml、ops/、operations/、templates-backup/、secrets.example/
 #
 # render の出力先は、リポジトリの外（または secrets/ の下）にすること。実値の入ったファイルをコミットしないため。
 #
@@ -105,7 +105,7 @@ render)
 	;;
 check)
 	if [ "$#" -eq 0 ]; then
-		set -- "$ROOT/compose.override.yaml" "$ROOT/ops" "$ROOT/operations" "$ROOT/templates" "$ROOT/secrets.example"
+		set -- "$ROOT/compose.override.yaml" "$ROOT/ops" "$ROOT/operations" "$ROOT/templates-backup" "$ROOT/secrets.example"
 	fi
 	mapfile -d '' files < <(find "$@" -type f -print0 2>/dev/null)
 	run_perl check "${files[@]}"

@@ -1,0 +1,11 @@
+# Values for templates-backup/hermes-agent. Copy to secrets/hermes-agent.variables.yaml (not committed):
+#   coder templates push hermes-agent -d templates-backup/hermes-agent --variables-file secrets/hermes-agent.variables.yaml
+# OIDC for the Hermes Webapp sign-in (the same Entra app registration as the Coder server).
+# Register "<Coder URL>/hermes-oidc/auth/callback" as a redirect URI (one for all workspaces).
+oidc_issuer: "https://login.microsoftonline.com/<tenant>/v2.0"
+oidc_client_id: "<client id>"
+oidc_client_secret: "<client secret>"
+# Host folder mounted at /opt/data/workspace, only in workspaces owned by this Coder user ID.
+# Leave either empty to mount nothing.
+shared_workspace_host_path: "<共有の作業フォルダ(ホスト)>"
+shared_workspace_owner_id: "<Coder user ID>"

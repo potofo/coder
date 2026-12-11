@@ -8,7 +8,7 @@ tags: [docker, ai, hermes]
 # 個人用 Hermes Agent テンプレート
 
 公式イメージ `nousresearch/hermes-agent` をそのまま 1 コンテナで動かし、
-Coder の Web ターミナルとダッシュボードからいじれるようにするテンプレートです。
+Coder の Web ターミナルと Webapp（gateway が配信する画面）からいじれるようにするテンプレートです。
 
 ## 構成
 
@@ -18,23 +18,23 @@ Coder の Web ターミナルとダッシュボードからいじれるように
 | 起動コマンド | `gateway run`（公式 ENTRYPOINT / s6 監視はそのまま） |
 | Coder agent | `/etc/services.d/coder-agent/run` に置いて s6 サービスとして `hermes` ユーザーで起動 |
 | データ | Docker ボリューム `coder-<workspace_id>-hermes-data` → `/opt/data` |
-| 共有の作業フォルダ | ホストの `<共有の作業フォルダ(ホスト)>` → `/opt/data/workspace`（読み書き）。持ち主が potofo（ユーザー ID で判定）のワークスペースだけ。ほかのユーザーはボリューム内の `workspace` のまま |
-| ダッシュボード | コンテナ内 `127.0.0.1:9119` のみ。Coder のアプリ（owner 限定）→ 中継 `127.0.0.1:9120` 経由 |
+| 共有の作業フォルダ | 変数 `shared_workspace_host_path` のホストのフォルダ → `/opt/data/workspace`（読み書き）。持ち主が変数 `shared_workspace_owner_id` の Coder ユーザー（ユーザー ID で判定）のワークスペースだけ。ほかのユーザーはボリューム内の `workspace` のまま |
+| Webapp | gateway がコンテナ内 `127.0.0.1:9119` だけで配信する（`webapp.*` は `/etc/cont-init.d/90-coder-webapp` が起動のたびに書く）。Coder のアプリ「Hermes Webapp」（owner 限定）→ 中継 `127.0.0.1:9120` 経由。非推奨の Web Dashboard（`HERMES_DASHBOARD=1`）は使わない |
 | エディター | VS Code Desktop（SSH 経由）と code-server（モジュール `code-server`）。どちらも `/opt/data/workspace` を開く（日本語 UI、拡張機能 Claude Code 入り） |
 | tmux | アプリ「tmux」でセッション `main` に接続（無ければ作る）。ブラウザを閉じても処理は続く |
 
 ### ダッシュボードの認証（OIDC）
 
-Coder のパス方式アプリ経由だと Host が `coder.<公開ドメイン>` になるため、Hermes は
+Coder のパス方式アプリ経由だと Host が Coder のホスト名になるため、Hermes は
 `dashboard.public_url`（= `HERMES_DASHBOARD_PUBLIC_URL`）の設定を求め、その場合は
 **Hermes 側の認証が必須**になります。そこで Coder サーバーと同じ OIDC クライアント
 （Entra ID）で Hermes の `self-hosted` OIDC 認証を有効にしています。
 
 - パラメーター `oidc_issuer` / `oidc_client_id` / `oidc_client_secret`（既定値はテンプレート変数）
-- Issuer と Client ID が両方入っているときだけ public_url と OIDC を設定
+- Issuer と Client ID が両方入っているときだけ public_url と OIDC を設定（Webapp では `dashboard.public_url` は効かないので、初期化スクリプトが同じ値を `webapp.public_url` に書く）
 - IdP（Entra のアプリ登録 → 認証 → Web）にリダイレクト URI を **1 件だけ**追加（全ワークスペース共通）:
-  `https://coder.<公開ドメイン>/hermes-oidc/auth/callback`
-  - Hermes の public_url は `https://coder.<公開ドメイン>/hermes-oidc`（Host 検証はホスト名だけ見る）
+  `<Coder の URL>/hermes-oidc/auth/callback`
+  - Hermes の public_url は `<Coder の URL>/hermes-oidc`（Host 検証はホスト名だけ見る）
   - ログイン開始時に中継がクッキー `hermes_oidc_return=<ワークスペースのパス>`
     （`Path=/hermes-oidc`, 10 分）を付け、フロントの nginx（Lightsail `frontstack`）が
     `/hermes-oidc/auth/callback` をそのワークスペースの `/auth/callback` へ 302 で振り分ける
@@ -43,8 +43,11 @@ Coder のパス方式アプリ経由だと Host が `coder.<公開ドメイン>`
 
 ## 使い方
 
-```powershell
-..\do_push_coder.ps1   # secrets\hermes-oidc.tfvars.yaml を --variables-file で渡して push
+テンプレートのマスタは、リポジトリ `potofo/coder`（ブランチ `potofo/selfhost-deployment`）の `templates-backup/hermes-agent/`。push の手順はリポジトリの `templates-backup/README.md` にある。
+
+```sh
+coder templates push hermes-agent -d templates-backup/hermes-agent \
+  --variables-file secrets/hermes-agent.variables.yaml
 ```
 
 1. ワークスペースを作成して起動
@@ -53,7 +56,7 @@ Coder のパス方式アプリ経由だと Host が `coder.<公開ドメイン>`
    hermes setup
    ```
 3. ワークスペースを再起動（設定を読み込んで gateway が起動）
-4. 「Hermes Dashboard」ボタンからダッシュボードを開く
+4. 「Hermes Webapp」ボタンから Webapp を開く
 
 ## Claude / ChatGPT（Codex）のサブスクリプションで使う
 
@@ -125,7 +128,7 @@ hermes model
 - `hermes model` の一覧の **「Anthropic」は選ばないでください。** Anthropic の API キーか、Claude Code のログイン情報を Hermes が直接使う経路で、サブスクリプションの範囲では使えません。
 - インストールの最後に「Plugin installed but not enabled.」と出ても、`enable` は不要です。
 - `hermes config get model` で `provider: claude-subscription-directsdk-experimental` になっていることを確かめます。
-- ターミナルの `hermes` には、すぐに反映されます。gateway（LINE や Slack などのボット）とダッシュボードに反映するには、ワークスペースを再起動します。
+- ターミナルの `hermes` には、すぐに反映されます。gateway（LINE や Slack などのボット）と Webapp に反映するには、ワークスペースを再起動します。
 
 ### 2. ChatGPT（Codex）のサブスクリプションで使う
 

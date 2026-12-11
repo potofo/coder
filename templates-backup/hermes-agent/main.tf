@@ -24,9 +24,13 @@ variable "docker_socket" {
   default     = ""
 }
 
-# ダッシュボードの OIDC 認証（パラメーターの既定値）。
-# 値は secrets/hermes-oidc.tfvars.yaml から push 時に渡す（ソースには書かない）:
-#   coder templates push hermes-agent -d . --variables-file ../secrets/hermes-oidc.tfvars.yaml
+# ホスト固有の値と OIDC の既定値。値はリポジトリの外（secrets/hermes-agent.variables.yaml）に置き、
+# push のときに渡す（ソースには書かない）:
+#   coder templates push hermes-agent -d templates-backup/hermes-agent \
+#     --variables-file secrets/hermes-agent.variables.yaml
+# 見本は secrets.example/hermes-agent.variables.yaml。
+
+# ダッシュボード（Webapp）の OIDC 認証（パラメーターの既定値）
 variable "oidc_issuer" {
   description = "（既定値）OIDC Issuer URL。Coder サーバーと同じ Entra ID なら https://login.microsoftonline.com/<tenant>/v2.0"
   type        = string
@@ -44,6 +48,21 @@ variable "oidc_client_secret" {
   type        = string
   default     = ""
   sensitive   = true
+}
+
+# 共有の作業フォルダ。持ち主がこの Coder ユーザーのワークスペースだけ、ホストのフォルダを
+# /opt/data/workspace に重ねる。ユーザー名は変えられるので、判定はユーザー ID で行う。
+# どちらかが空なら、どのワークスペースにもマウントしない
+variable "shared_workspace_host_path" {
+  description = "ホストの共有の作業フォルダ（ホストの Hermes の作業フォルダ）"
+  type        = string
+  default     = ""
+}
+
+variable "shared_workspace_owner_id" {
+  description = "共有の作業フォルダをマウントするワークスペースの持ち主の Coder ユーザー ID"
+  type        = string
+  default     = ""
 }
 
 provider "docker" {
@@ -147,12 +166,11 @@ locals {
 
   container  = "coder-${data.coder_workspace_owner.me.name}-${lower(data.coder_workspace.me.name)}"
 
-  # ホストの hermes-agent（/docker/hermes-agent）の作業フォルダを正とし、/opt/data/workspace に重ねる。
-  # ホストのパスは固定で、マウントするのはこのユーザー（potofo）のワークスペースだけ。
-  # ユーザー名は変えられるので、判定はユーザー ID で行う
-  shared_workspace_host_path = "<共有の作業フォルダ(ホスト)>"
-  shared_workspace_owner_id  = "<CoderユーザーID(potofo)>"
-  mount_shared_workspace     = data.coder_workspace_owner.me.id == local.shared_workspace_owner_id
+  # ホストの hermes-agent の作業フォルダを正とし、/opt/data/workspace に重ねる（変数 shared_workspace_*）。
+  # ホストのパスはテンプレートの変数で固定し、ワークスペースごとには選ばせない
+  shared_workspace_host_path = var.shared_workspace_host_path
+  shared_workspace_owner_id  = var.shared_workspace_owner_id
+  mount_shared_workspace     = var.shared_workspace_host_path != "" && var.shared_workspace_owner_id != "" && data.coder_workspace_owner.me.id == var.shared_workspace_owner_id
 }
 
 # -----------------------------------------------------------------------------
@@ -200,7 +218,7 @@ resource "coder_agent" "main" {
 resource "coder_app" "dashboard" {
   agent_id     = coder_agent.main.id
   slug         = "dashboard"
-  display_name = "Hermes Dashboard"
+  display_name = "Hermes Webapp"
   icon         = "/icon/widgets.svg"
   url          = "http://127.0.0.1:${local.proxy_port}"
   subdomain    = false # slug を変えたら local.dashboard_prefix も合わせること
@@ -334,9 +352,6 @@ resource "docker_container" "hermes" {
 
   env = concat([
     "CODER_AGENT_TOKEN=${coder_agent.main.token}",
-    "HERMES_DASHBOARD=1",
-    "HERMES_DASHBOARD_HOST=127.0.0.1",
-    "HERMES_DASHBOARD_PORT=${local.dashboard_port}",
     "PROXY_LISTEN=127.0.0.1:${local.proxy_port}",
     "PROXY_UPSTREAM=http://127.0.0.1:${local.dashboard_port}",
     "PROXY_PREFIX=${local.dashboard_prefix}",
@@ -402,6 +417,23 @@ resource "docker_container" "hermes" {
     content = replace(<<-EOT
       # Hermes コンテナと同じ PATH（テンプレートで生成）
       export PATH="/opt/hermes/bin:/opt/hermes/.venv/bin:${local.hermes_home}/.local/bin:$PATH"
+    EOT
+    , "\r", "")
+  }
+
+  # Webapp（gateway が配信する画面）の設定。s6-overlay は cont-init.d を gateway（CMD）より前に実行する。
+  # 待ち受けは中継の転送先（dashboard_port）。public_url は OIDC が揃っているときだけ（設定するとサインインが必須になる）
+  upload {
+    file       = "/etc/cont-init.d/90-coder-webapp"
+    executable = true
+    content    = replace(<<-EOT
+      #!/command/with-contenv sh
+      export HOME=${local.hermes_home}
+      set_webapp() { /command/s6-setuidgid hermes /opt/hermes/bin/hermes config set "$1" "$2" || echo "[coder-webapp] failed: $1" >&2; }
+      set_webapp webapp.enabled true
+      set_webapp webapp.host 127.0.0.1
+      set_webapp webapp.port ${local.dashboard_port}
+      set_webapp webapp.public_url "${local.oidc_enabled ? local.oidc_public_url : ""}"
     EOT
     , "\r", "")
   }

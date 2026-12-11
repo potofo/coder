@@ -1,17 +1,17 @@
 # hermes-agent テンプレート（現状）
 
-Coder のテンプレート `hermes-agent`（表示名「Hermes Agent (Personal)」）の構成と、いまの稼働状態をまとめた文書。2026-12-12 に、Coder の Active の版と、それを使うワークスペース `potofo/hermes` で確かめた。
+Coder のテンプレート `hermes-agent`（表示名「Hermes Agent (Personal)」）の構成と、いまの稼働状態をまとめた文書。2026-12-12 に、Coder の Active の版と、それを使うワークスペース `potofo/hermes` で確かめた。同じ日に、ブラウザの画面を Web Dashboard から gateway の Webapp に切り替えた（版 `webapp`）。
 
 | 項目 | 内容 |
 |---|---|
 | Coder 上の名前 | `hermes-agent` |
 | 表示名と説明 | 「Hermes Agent (Personal)」、「個人用 Hermes Agent を Docker で起動。再起動するだけで最新版にアップデート」 |
-| Active の版 | `readme-subscriptions`（2026-12-05） |
-| 版の数 | 17（[§13](#13-版の履歴)） |
-| マスタ | **運用者の PC**（`do_push_coder.ps1` で push）。このリポジトリにはない |
-| バックアップ | [`templates-backup/hermes-agent/`](../../../templates-backup/hermes-agent/)（`main.tf`、`README.md`、`dashboard-proxy.py`。ホスト固有の値はプレースホルダー） |
-| 使っているワークスペース | `potofo/hermes` の 1 つ（版 `readme-subscriptions`） |
-| 関係する文書 | [Web の移行手順書（Web Dashboard → Webapp）](hermes-webapp移行手順書.md)、[その検証結果](hermes-webapp移行手順書_検証結果.md)、ホストの Hermes の手順書（`/docker/hermes-agent/operations/`、非公開） |
+| Active の版 | `webapp`（2026-12-12） |
+| 版の数 | 18（[§13](#13-版の履歴)） |
+| マスタ | **このリポジトリの [`templates-backup/hermes-agent/`](../../../templates-backup/hermes-agent/)**（2026-12-12 に運用者の PC から移した）。このサーバーから push する |
+| ファイル | `main.tf`、`README.md`、`dashboard-proxy.py`。ホスト固有の値は変数にし、値は `secrets/hermes-agent.variables.yaml`（Git の対象外）に置く |
+| 使っているワークスペース | `potofo/hermes` の 1 つ（版 `webapp`） |
+| 関係する文書 | [Web の移行手順書（Web Dashboard → Webapp）](hermes-webapp移行手順書.md)、[その検証結果](hermes-webapp移行手順書_検証結果.md)、[実行結果](hermes-webapp移行手順書_実行結果.md)、ホストの Hermes の手順書（`/docker/hermes-agent/operations/`、非公開） |
 
 ---
 
@@ -21,8 +21,8 @@ Coder のテンプレート `hermes-agent`（表示名「Hermes Agent (Personal)
 
 ```
 ブラウザ ─ Coder（https://coder.<公開ドメイン>、Entra ID でサインイン）
-   ├ アプリ「Hermes Dashboard」（パス方式、owner 限定）
-   │     /@<owner>/<ws>.main/apps/dashboard/ ─(Coder が接頭辞を外す)→ 中継 127.0.0.1:9120 → Hermes のダッシュボード 127.0.0.1:9119（Entra の OIDC）
+   ├ アプリ「Hermes Webapp」（パス方式、owner 限定）
+   │     /@<owner>/<ws>.main/apps/dashboard/ ─(Coder が接頭辞を外す)→ 中継 127.0.0.1:9120 → gateway の Webapp 127.0.0.1:9119（Entra の OIDC）
    ├ アプリ「code-server」（ブラウザの VS Code、13337）
    ├ アプリ「tmux」（セッション main）
    └ VS Code Desktop、Web ターミナル、SSH
@@ -30,7 +30,8 @@ Coder のテンプレート `hermes-agent`（表示名「Hermes Agent (Personal)
 コンテナ coder-<owner>-<ws>（nousresearch/hermes-agent:<タグ>）
    PID 1: s6-overlay の /init（イメージのまま）
    CMD:   gateway run            ← Hermes の gateway（LINE などのボット、Webapp）
-   s6 のサービス: dashboard（HERMES_DASHBOARD=1 で起動）、dashboard-proxy（テンプレートが追加）、
+   初期化: /etc/cont-init.d/90-coder-webapp（テンプレートが追加。gateway の前に webapp.* を config.yaml に書く）
+   s6 のサービス: dashboard（HERMES_DASHBOARD が無いので起動しない）、dashboard-proxy（テンプレートが追加）、
                   coder-agent（テンプレートが追加）、main-hermes、profile-gateways
    /opt/data  ← Docker のボリューム coder-<ワークスペースの ID>-hermes-data（Hermes の設定、記憶、ログイン情報）
    /opt/data/workspace ← potofo のワークスペースだけ、ホストの共有の作業フォルダを重ねる
@@ -46,8 +47,12 @@ Coder のテンプレート `hermes-agent`（表示名「Hermes Agent (Personal)
 | `oidc_issuer` | `""` | ダッシュボードの OIDC の Issuer URL（パラメーター `oidc_issuer` の既定値になる） |
 | `oidc_client_id` | `""` | OIDC の Client ID（同上） |
 | `oidc_client_secret` | `""`（sensitive） | OIDC の Client Secret（同上） |
+| `shared_workspace_host_path` | `""` | 共有の作業フォルダのホストのパス（§6） |
+| `shared_workspace_owner_id` | `""` | 共有の作業フォルダを重ねるワークスペースの持ち主の Coder ユーザー ID（§6）。`shared_workspace_*` のどちらかが空なら重ねない |
 
-値は `secrets/hermes-oidc.tfvars.yaml`（Git の対象外。PC と `<自宅サーバー>` の両方にある）から `--variables-file` で渡す。Coder サーバーと同じ Entra ID のアプリ登録を使う。
+値は `secrets/hermes-agent.variables.yaml`（Git の対象外）から `--variables-file` で渡す。見本は [`secrets.example/hermes-agent.variables.yaml`](../../../secrets.example/hermes-agent.variables.yaml)。OIDC は Coder サーバーと同じ Entra ID のアプリ登録を使う。
+
+`shared_workspace_*` は、2026-12-12 にマスタをこのリポジトリに移したときに変数にした。それまでは `main.tf` の `locals` に直接書いていた（版 `webapp` まで）。PC で使っていた `secrets/hermes-oidc.tfvars.yaml`（OIDC の 3 つだけ）は使わない。
 
 ---
 
@@ -68,7 +73,7 @@ Coder のテンプレート `hermes-agent`（表示名「Hermes Agent (Personal)
 | リソース | 内容 |
 |---|---|
 | `coder_agent.main` | Linux。最初に開くフォルダは `/opt/data/workspace`。表示するアプリは VS Code Desktop、Web ターミナル、SSH（VS Code Insiders は出さない）。メタデータ 3 つ（§11） |
-| `coder_app.dashboard` | 「Hermes Dashboard」。`http://127.0.0.1:9120`（中継）。パス方式（`subdomain = false`）、`share = "owner"`。ヘルスチェックは `/api/status`（15 秒ごと、20 回） |
+| `coder_app.dashboard` | 「Hermes Webapp」（slug は `dashboard` のまま）。`http://127.0.0.1:9120`（中継）。パス方式（`subdomain = false`）、`share = "owner"`。ヘルスチェックは `/api/status`（15 秒ごと、20 回） |
 | `module.code-server` | `registry.coder.com/coder/code-server/coder` 1.5.0。フォルダ `/opt/data/workspace`、`--locale ja`、拡張機能は日本語の言語パックと Claude Code |
 | `coder_script.code_server_ja` | 言語パックが入り code-server が起動した後に `languagepacks.json` を作り、UI を日本語で開く |
 | `coder_app.tmux` | `env SHELL=/bin/bash tmux new-session -A -s main`（セッション `main` に接続、無ければ作る） |
@@ -99,24 +104,23 @@ Coder のテンプレート `hermes-agent`（表示名「Hermes Agent (Personal)
 | 変数 | 値 | 用途 |
 |---|---|---|
 | `CODER_AGENT_TOKEN` | エージェントのトークン | Coder のエージェント |
-| `HERMES_DASHBOARD` | `1` | イメージの s6 のサービス `dashboard` を起動させる |
-| `HERMES_DASHBOARD_HOST`、`HERMES_DASHBOARD_PORT` | `127.0.0.1`、`9119` | ダッシュボードの待ち受け |
 | `PROXY_LISTEN`、`PROXY_UPSTREAM`、`PROXY_PREFIX` | `127.0.0.1:9120`、`http://127.0.0.1:9119`、`/@<owner>/<ws>.main/apps/dashboard` | 中継（§8） |
 | `CLAUDE_CONFIG_DIR` | `/opt/data/.claude` | Claude Code CLI のログイン情報の置き場所（ターミナルと gateway で共有、ボリュームに残る） |
-| `HERMES_DASHBOARD_PUBLIC_URL` | `https://coder.<公開ドメイン>/hermes-oidc` | OIDC のとき。ダッシュボードの公開 URL（OAuth のリダイレクト先、認証が必須になる） |
+| `HERMES_DASHBOARD_PUBLIC_URL` | `https://coder.<公開ドメイン>/hermes-oidc` | OIDC のとき。Webapp には効かない（同じ値を初期化スクリプトが `webapp.public_url` に書く）。害はないので残している |
 | `PROXY_OIDC_ROUTE_PATH` | `/hermes-oidc` | OIDC のとき。中継が戻り先のクッキーを付ける |
 | `HERMES_DASHBOARD_OIDC_ISSUER`、`_CLIENT_ID`、`_CLIENT_SECRET` | パラメーターの値 | OIDC のとき。Hermes の `self-hosted` のサインイン |
 
-OIDC の 5 つは、パラメーター `oidc_issuer` と `oidc_client_id` が両方入っているときだけ入る。イメージ自体の環境変数（`HERMES_HOME=/opt/data` など）はイメージのまま。
+`HERMES_DASHBOARD=1`、`HERMES_DASHBOARD_HOST`、`HERMES_DASHBOARD_PORT` は、版 `webapp`（2026-12-12）で外した（非推奨の Web Dashboard を起動しないため）。OIDC の 5 つは、パラメーター `oidc_issuer` と `oidc_client_id` が両方入っているときだけ入る。イメージ自体の環境変数（`HERMES_HOME=/opt/data` など）はイメージのまま。
 
 ### 5.3 テンプレートがコンテナに置くファイル
 
 | ファイル | 内容 |
 |---|---|
+| `/etc/cont-init.d/90-coder-webapp` | 起動のたびに、gateway より前に `hermes config set` で `webapp.enabled true`、`webapp.host 127.0.0.1`、`webapp.port 9119`、`webapp.public_url`（OIDC のときだけ）を書く |
 | `/opt/coder/init.sh` | Coder のエージェントの起動スクリプト（`localhost` と `127.0.0.1` を `host.docker.internal` に置き換えたもの） |
 | `/etc/services.d/coder-agent/run` | エージェントを s6 のサービスとして `hermes` ユーザーで起動する。`HOME=/opt/data/home`。`/opt/data/home` と、無ければ `/opt/data/workspace` を作る。`\r` を除く（PC で CRLF になっても動くように） |
 | `/etc/profile.d/hermes-path.sh` | ログインシェルで `PATH` を戻す（`/opt/hermes/bin`、`/opt/hermes/.venv/bin`、`/opt/data/.local/bin`）。Coder の端末は `/etc/profile` が `PATH` を既定に戻すため |
-| `/opt/coder/dashboard-proxy.py` | ダッシュボードの前の中継（§8） |
+| `/opt/coder/dashboard-proxy.py` | Webapp（旧ダッシュボード）の前の中継（§8） |
 | `/etc/services.d/dashboard-proxy/run` | 中継を s6 のサービスとして `hermes` ユーザーで起動する |
 
 ### 5.4 ユーザーと HOME
@@ -124,7 +128,7 @@ OIDC の 5 つは、パラメーター `oidc_issuer` と `oidc_client_id` が両
 | 動くもの | ユーザー | HOME |
 |---|---|---|
 | gateway（CMD） | `hermes`（イメージの仕組み） | `/opt/data` |
-| ダッシュボード（s6） | `hermes` | `/opt/data` |
+| Webapp | gateway と同じプロセス | `/opt/data` |
 | Coder のエージェント、ターミナル、code-server | `hermes` | `/opt/data/home` |
 
 HOME が違うので、両方から使うもの（Claude Code CLI のログイン）は `CLAUDE_CONFIG_DIR` で場所をそろえている。Hermes 自身の設定は `HERMES_HOME=/opt/data` で共通。
@@ -147,7 +151,7 @@ HOME が違うので、両方から使うもの（Claude Code CLI のログイ�
 
 | 開き方 | 内容 |
 |---|---|
-| 「Hermes Dashboard」 | Hermes の Web Dashboard。Entra ID でサインインする（§8）。**Hermes v1.0.0 では非推奨**（画面の上に、gateway の Webapp に移るよう案内が出る。[移行手順書](hermes-webapp移行手順書.md)） |
+| 「Hermes Webapp」 | gateway が配信する Webapp（Hermes Desktop と同じ画面。Chats、Agents、Connections、Library、Routines など）。Entra ID でサインインする（§8）。2026-12-12 に、非推奨の Web Dashboard から切り替えた（[移行手順書](hermes-webapp移行手順書.md)、[実行結果](hermes-webapp移行手順書_実行結果.md)） |
 | 「code-server」 | ブラウザの VS Code（日本語、Claude Code の拡張機能入り）。本体は起動のたびに `/tmp/code-server` に入れ直し、拡張機能と設定は HOME（ボリューム）に置く |
 | 「tmux」 | セッション `main`。ブラウザを閉じても中の処理は続く |
 | VS Code Desktop | Coder の拡張機能で接続。Claude Code の拡張機能は利用者が入れる |
@@ -155,7 +159,9 @@ HOME が違うので、両方から使うもの（Claude Code CLI のログイ�
 
 ---
 
-## 8. ダッシュボードの経路と OIDC
+## 8. Webapp（旧ダッシュボード）の経路と OIDC
+
+Webapp は、Web Dashboard と同じ Web アプリを gateway が配信するもので、接頭辞、サインインの経路（`/auth/...`）、OIDC の扱いは同じ。そのため、中継と前段の振り分けは、ダッシュボードのときのまま使っている。
 
 ### 8.1 中継（`dashboard-proxy.py`）
 
@@ -165,7 +171,7 @@ Coder のパス方式のアプリは、接頭辞（`/@<owner>/<ws>.main/apps/das
 |---|---|
 | `X-Forwarded-Prefix` を付ける | 上のとおり |
 | JS の中の Vite のプリロードの関数を書き換え、`window.__HERMES_BASE_PATH__` を前に付ける | Hermes は `index.html` と CSS の `/assets/` は書き換えるが、JS の中のプリロード（`base="/"` 固定）は書き換えないため、遅れて読むページ（Chat など）が真っ白になる |
-| WebSocket を中継する | ダッシュボードの会話など |
+| WebSocket を中継する | Webapp の会話など |
 | ログインの開始（`/auth/login`、Hermes Desktop の `/auth/native/authorize`）の応答に、クッキー `hermes_oidc_return=<接頭辞>`（`Path=/hermes-oidc`、600 秒）を付ける | 下の 8.2 |
 | `Host` はそのまま通す | Hermes は `public_url` のホストとして検証する |
 
@@ -222,17 +228,18 @@ IdP（Entra）に登録するリダイレクト URI を、ワークスペース�
 
 | 項目 | 状態 |
 |---|---|
-| ワークスペース | `potofo/hermes`、版 `readme-subscriptions`。2026-12-10 06:42（JST）に作り直された |
-| Hermes | **v1.0.0**（upstream `2e0157dd`、イメージのビルドは 2026-12-08）。`Install method: docker` |
-| イメージ | `nousresearch/hermes-agent:latest`（`sha256:0e964bd…`） |
+| ワークスペース | `potofo/hermes`、版 `webapp`。2026-12-12 06:15（JST）に Update で作り直された。Coder のエージェントは v2.39.6 |
+| Hermes | **v1.0.2**（upstream `750c82d8`）。2026-12-12 の Update で、タグ `latest` が v1.0.0 から上がった。`Install method: docker` |
+| イメージ | `nousresearch/hermes-agent:latest`（`sha256:08cb9e4a…`） |
 | パラメーター | `hermes_version = latest`、`memory_gb = 4`、OIDC の 3 つは設定あり |
-| メモリ | 上限 4 GiB、使用 約 1.6 GiB |
-| データ | `/opt/data` は約 4.6 GB |
-| s6 のサービス | `coder-agent`、`dashboard`、`dashboard-proxy`、`main-hermes`、`profile-gateways` |
+| メモリ | 上限 4 GiB、使用 約 0.7 GiB（作り直しの直後） |
+| データ | `/opt/data` は約 5.3 GB |
+| Webapp | `Serving at http://127.0.0.1:9119`。`webapp.public_url` は `https://coder.<公開ドメイン>/hermes-oidc` |
+| s6 のサービス | `coder-agent`、`dashboard`（起動していない）、`dashboard-proxy`、`main-hermes`、`profile-gateways` |
 | gateway | 動いている。プロファイルは `default` だけ |
 | 主のモデル | `openai-codex` の `gpt-6.2-sol`（ChatGPT のサブスクリプション）。予備（フォールバック）はなし |
 | ログイン | ChatGPT（Codex）が 1 件（デバイスコード）。Claude Code CLI は 2026-12-05 時点でログイン済み（Team プラン） |
-| プラグイン | `claude-subscription-directsdk` を導入済み。ダッシュボードの認証は `self-hosted`（Entra の OIDC） |
+| プラグイン | `claude-subscription-directsdk` を導入済み。Webapp の認証は `self-hosted`（Entra の OIDC） |
 | 自動停止 | テンプレートの既定の TTL は 0（自動停止しない）。ワークスペースにも TTL の設定はない。LINE などのボットとして常時動かすため |
 
 ---
@@ -246,9 +253,10 @@ IdP（Entra）に登録するリダイレクト URI を、ワークスペース�
 | 2026-12-03 | `good_gray14`、`successful_gray96` | `claude-operator` | （このリポジトリに記録なし） |
 | 2026-12-03 | `shared-workspace-mount` | `claude-operator` | 共有の作業フォルダを `/opt/data/workspace` に重ねる |
 | 2026-12-03 | `open-workspace-folder` | `claude-operator` | VS Code、code-server、端末で最初に作業フォルダを開く |
-| 2026-12-05 | `readme-subscriptions` | `claude-operator` | README に Claude と ChatGPT のサブスクリプションの使い方を追加（Active） |
+| 2026-12-05 | `readme-subscriptions` | `claude-operator` | README に Claude と ChatGPT のサブスクリプションの使い方を追加 |
+| 2026-12-12 | `webapp` | `claude-operator` | 画面を Web Dashboard から gateway の Webapp に切り替え（[実行結果](hermes-webapp移行手順書_実行結果.md)）（Active） |
 
-`claude-operator` の版は、Coder から取り出した写しを直して push したもの。PC のマスタに反映されているかは、運用者が PC で確かめる（反映されていないと、次に PC から push したときに消える）。
+2026-12-05 までの `claude-operator` の版と `webapp` は、Coder から取り出した写しを直して push したもの。2026-12-12 にマスタをこのリポジトリに移したので、PC の写しは使わない（PC から push すると、ここでの変更が消える）。
 
 ---
 
@@ -256,8 +264,8 @@ IdP（Entra）に登録するリダイレクト URI を、ワークスペース�
 
 | 作業 | 方法 |
 |---|---|
-| テンプレートを変える | PC のマスタを直し、`do_push_coder.ps1`（`secrets\hermes-oidc.tfvars.yaml` を渡す）で push する |
-| 変えた後 | ワークスペースの画面で **Update**（`coder restart` ではテンプレートの変更が入らない）。このリポジトリのバックアップを取り直す（[`templates-backup/README.md`](../../../templates-backup/README.md) の「取り直し方」） |
+| テンプレートを変える | このリポジトリの `templates-backup/hermes-agent/` を直し、`secrets/hermes-agent.variables.yaml` を渡して push する（[`templates-backup/README.md`](../../../templates-backup/README.md) の「hermes-agent」） |
+| 変えた後 | ワークスペースの画面で **Update**（`coder restart` ではテンプレートの変更が入らない）。変更をコミットする |
 | Hermes を更新する | ワークスペースを再起動する（§10） |
 | 自動停止 | オフのまま（ボットを常時動かすため） |
 | 注意 | 同じデータのボリュームで gateway を 2 つ動かさない（公式の注意） |
@@ -268,8 +276,8 @@ IdP（Entra）に登録するリダイレクト URI を、ワークスペース�
 
 | # | 内容 | 対応 |
 |---|---|---|
-| 1 | **Web Dashboard が非推奨になった**（Hermes v1.0.0）。gateway の Webapp に移るよう案内が出る | [移行手順書](hermes-webapp移行手順書.md)（ドライラン済み、[検証結果](hermes-webapp移行手順書_検証結果.md)）。未実施 |
-| 2 | **`hermes_version = latest` なので、再起動だけで大きな版にも上がる。** 2026-12-10 の作り直しで v0.23.6 から v1.0.0 に上がった | 大きな変更を避けたいときは、パラメーターで版を固定し、リリースノートを見てから上げる |
+| 1 | Web Dashboard が非推奨になった（Hermes v1.0.0） | **2026-12-12 に gateway の Webapp に切り替えた**（[実行結果](hermes-webapp移行手順書_実行結果.md)） |
+| 2 | **`hermes_version = latest` なので、再起動だけで大きな版にも上がる。** 2026-12-10 の作り直しで v0.23.6 から v1.0.0 に、2026-12-12 の Update で v1.0.2 に上がった | 大きな変更を避けたいときは、パラメーターで版を固定し、リリースノートを見てから上げる |
 | 3 | OIDC の Client Secret を、ワークスペースのパラメーター（`oidc_client_secret`）で持っている。入力はマスクされるが、パラメーターの値はビルドの記録として Coder の DB に残り、持ち主と管理者は API で読める | テンプレートの変数（sensitive）だけで渡し、パラメーターにしない形にすると、ワークスペースの持ち主にも見えなくなる |
-| 4 | マスタが PC にあり、`claude-operator` が Coder 側で直した版がある | PC のマスタに、Coder の Active の版（`coder templates pull hermes-agent`）を取り込んでから次の push をする |
+| 4 | マスタが PC にあり、`claude-operator` が Coder 側で直した版があった | **2026-12-12 に、マスタをこのリポジトリに移して解消した**（`templates-backup/hermes-agent/`）。PC の写しと `do_push_coder.ps1` は使わない |
 | 5 | 前段の nginx の振り分け（`/hermes-oidc`）の設定の写しが、このリポジトリにない | 動きは 2026-12-12 に確かめた（§8.2）。設定の写しを [reference/aws/05-lightsail-frontstack.md](../../reference/aws/05-lightsail-frontstack.md) に足すとよい |

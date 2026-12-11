@@ -6,8 +6,8 @@ Coder のテンプレート `hermes-agent`（表示名「Hermes Agent (Personal)
 |---|---|
 | Coder 上の名前 | `hermes-agent` |
 | 表示名と説明 | 「Hermes Agent (Personal)」、「個人用 Hermes Agent を Docker で起動。再起動するだけで最新版にアップデート」 |
-| Active の版 | `webapp`（2026-12-12） |
-| 版の数 | 18（[§13](#13-版の履歴)） |
+| Active の版 | `repo-master`（2026-12-12） |
+| 版の数 | 19（[§13](#13-版の履歴)） |
 | マスタ | **このリポジトリの [`templates-backup/hermes-agent/`](../../../templates-backup/hermes-agent/)**（2026-12-12 に運用者の PC から移した）。このサーバーから push する |
 | ファイル | `main.tf`、`README.md`、`dashboard-proxy.py`。ホスト固有の値は変数にし、値は `secrets/hermes-agent.variables.yaml`（Git の対象外）に置く |
 | 使っているワークスペース | `potofo/hermes` の 1 つ（版 `webapp`） |
@@ -254,7 +254,8 @@ IdP（Entra）に登録するリダイレクト URI を、ワークスペース�
 | 2026-12-03 | `shared-workspace-mount` | `claude-operator` | 共有の作業フォルダを `/opt/data/workspace` に重ねる |
 | 2026-12-03 | `open-workspace-folder` | `claude-operator` | VS Code、code-server、端末で最初に作業フォルダを開く |
 | 2026-12-05 | `readme-subscriptions` | `claude-operator` | README に Claude と ChatGPT のサブスクリプションの使い方を追加 |
-| 2026-12-12 | `webapp` | `claude-operator` | 画面を Web Dashboard から gateway の Webapp に切り替え（[実行結果](hermes-webapp移行手順書_実行結果.md)）（Active） |
+| 2026-12-12 | `webapp` | `claude-operator` | 画面を Web Dashboard から gateway の Webapp に切り替え（[実行結果](hermes-webapp移行手順書_実行結果.md)） |
+| 2026-12-12 | `repo-master` | `claude-operator` | このリポジトリのマスタ（`templates-backup/hermes-agent/`）を初めて push。共有の作業フォルダの値を変数にし、README の push の手順を直した。動作は `webapp` と同じ（Active） |
 
 2026-12-05 までの `claude-operator` の版と `webapp` は、Coder から取り出した写しを直して push したもの。2026-12-12 にマスタをこのリポジトリに移したので、PC の写しは使わない（PC から push すると、ここでの変更が消える）。
 

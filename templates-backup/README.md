@@ -8,7 +8,7 @@
 |---|---|---|---|
 | [`coderserver-with-ai/`](coderserver-with-ai/) | `docker`（表示名「Docker コンテナ（code-server と AI ツール）」） | `ja-locale-23-readme`（2026-12-05） | **このフォルダ**。ここを直して push する |
 | [`dify-on-coder/`](dify-on-coder/) | `dify`（表示名「Dify」） | `p3-dify-1.20.0-es-docs`（2026-12-05） | **このフォルダ**（`src/`）。ここを直して push する |
-| [`hermes-agent/`](hermes-agent/) | `hermes-agent`（表示名「Hermes Agent (Personal)」） | `webapp`（2026-12-12） | **このフォルダ**（2026-12-12 に運用者の PC から移した）。ここを直して push する |
+| [`hermes-agent/`](hermes-agent/) | `hermes-agent`（表示名「Hermes Agent (Personal)」） | `repo-master`（2026-12-12） | **このフォルダ**（2026-12-12 に運用者の PC から移した）。ここを直して push する |
 | [`personal-agent/`](personal-agent/) | `personal-agent`（表示名「Personal AI Agent」） | `wide_marvin70`（2026-11-15） | 運用者の PC。ここは Coder から取り出したバックアップ |
 
 - 2026-12-10 に、4 つとも Coder の Active の版と一致することを確かめた（`personal-agent` は、プレースホルダーを実値に戻した形で一致）。
@@ -72,7 +72,7 @@ coder templates push docker -d templates-backup/coderserver-with-ai \
 | 項目 | 内容 |
 |---|---|
 | Coder 上の名前 | `hermes-agent`（表示名「Hermes Agent (Personal)」） |
-| Coder 上の版 | `webapp`（2026-12-12）。画面を gateway の Webapp に切り替えた版 |
+| Coder 上の版 | `repo-master`（2026-12-12）。このフォルダを初めて push した版（中身の動作は、画面を Webapp に切り替えた `webapp` と同じ） |
 | マスタ | **このフォルダ**。2026-12-12 に運用者の PC（`do_push_coder.ps1` で push していた）から移した。PC の写しは使わない |
 | 構成と現状 | [`../operations/templates/hermes-agent/README.md`](../operations/templates/hermes-agent/README.md) |
 

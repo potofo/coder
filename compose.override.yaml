@@ -9,7 +9,7 @@
 # - 手順書: operations/coder/coder構築手順書.md
 services:
   coder:
-    image: ghcr.io/coder/coder:v2.39.1           # latest をやめて固定
+    image: ghcr.io/coder/coder:v2.39.6           # latest をやめて固定
     group_add:
       - "983"                                     # ホストの docker グループ（Docker ソケット用）
     ports: !override                              # compose.yaml の "7080:7080"（IPv4 と IPv6）を置き換える

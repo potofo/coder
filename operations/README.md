@@ -12,6 +12,7 @@
 | [`templates-backup/coderserver-with-ai/`](../templates-backup/coderserver-with-ai/) | Coder のテンプレート（[`templates-backup/README.md`](../templates-backup/README.md)） |
 | [`secrets.example/`](../secrets.example/) | `secrets/`（Git の対象外）に置くファイルの見本 |
 | [`coder/`](coder/) | 構成、構築手順書、検証結果、実行結果、構成図 |
+| [`templates/`](templates/) | テンプレートごとの文書。[`dify-on-coder/`](templates/dify-on-coder/)（計画、手順書、記録）、[`hermes-agent/`](templates/hermes-agent/)（[現状](templates/hermes-agent/README.md)、Web の移行手順書） |
 | [`reference/`](reference/) | 構築手順書が参照する前段（AWS、Entra）とホストの文書の写し |
 
 まず [`coder/coder-public_handoff.md`](coder/coder-public_handoff.md)（構成の現状）を読む。

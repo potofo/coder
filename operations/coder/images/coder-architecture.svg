@@ -100,7 +100,7 @@
   <text x="890" y="254" fill="#94a3b8" font-size="10">Docker ソケットで作成・起動</text>
 
   <rect x="700" y="268" width="360" height="160" rx="6" fill="#0c4a6e" stroke="#38bdf8" stroke-width="2"/>
-  <text x="880" y="288" fill="#f0f9ff" font-size="13" font-weight="700" text-anchor="middle">Coder v2.39.1（coder-coder-1）</text>
+  <text x="880" y="288" fill="#f0f9ff" font-size="13" font-weight="700" text-anchor="middle">Coder v2.39.6（coder-coder-1）</text>
   <g font-size="10" fill="#e2e8f0" text-anchor="middle">
     <text x="880" y="306">/docker/coder ／ compose.override.yaml</text>
     <text x="880" y="322">CODER_ACCESS_URL=https://coder.&lt;公開ドメイン&gt;</text>

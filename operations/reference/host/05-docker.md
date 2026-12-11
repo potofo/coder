@@ -99,7 +99,7 @@ n8n の資格情報は Gmail・LINE・MCP・OpenRouter・SerpAPI の 5 件です
 
 | コンテナ | イメージ | 版 | 公開 |
 |---|---|---|---|
-| `coder-coder-1` | `ghcr.io/coder/coder:v2.39.1`（固定） | **Coder v2.39.1** | `0.0.0.0:7080`（IPv4 だけ。`DOCKER-USER` の `CODER` チェーンで `<WireGuard通信IP(Lightsail)>` からだけ許可） |
+| `coder-coder-1` | `ghcr.io/coder/coder:v2.39.6`（固定） | **Coder v2.39.6** | `0.0.0.0:7080`（IPv4 だけ。`DOCKER-USER` の `CODER` チェーンで `<WireGuard通信IP(Lightsail)>` からだけ許可） |
 | `coder-database-1` | `postgres:17` | PostgreSQL 17 | — |
 | `coder-potofo-development` | `codercom/example-base:ubuntu` | ワークスペース（`potofo` = `<管理者メール(Microsoftアカウント)>`） | — |
 

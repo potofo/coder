@@ -608,7 +608,7 @@ docker exec -it coder-coder-1 coder server create-admin-user --help
 | 周期 | 作業 |
 |---|---|
 | シークレット期限の 1 か月前 | `az ad app credential reset --id <appId> --append ...` で新しいシークレット → `secrets/coder-oidc.env` を更新 → `docker compose up -d coder` → 古いシークレットを削除 |
-| 版の更新 | リリースノートを確認 → `compose.override.yaml` の `image:` を書き換え → 手順 1 のバックアップ → `docker compose pull && docker compose up -d` |
+| 版の更新 | リリースノートを確認 → `compose.override.yaml` の `image:` を書き換え → 手順 1 のバックアップ → `docker compose pull && docker compose up -d`。例：[v2.39.1 → v2.39.6 の手順書](coderアップデート手順書_v2.39.1-v2.39.6.md)（2026-12-10 に実施） |
 
 ---
 

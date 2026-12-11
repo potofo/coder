@@ -10,7 +10,7 @@ Coder のテンプレート `hermes-agent`（表示名「Hermes Agent (Personal)
 | 版の数 | 19（[§13](#13-版の履歴)） |
 | マスタ | **このリポジトリの [`templates-backup/hermes-agent/`](../../../templates-backup/hermes-agent/)**（2026-12-12 に運用者の PC から移した）。このサーバーから push する |
 | ファイル | `main.tf`、`README.md`、`dashboard-proxy.py`。ホスト固有の値は変数にし、値は `secrets/hermes-agent.variables.yaml`（Git の対象外）に置く |
-| 使っているワークスペース | `potofo/hermes` の 1 つ（版 `webapp`） |
+| 使っているワークスペース | `potofo/hermes` の 1 つ（版 `repo-master`） |
 | 関係する文書 | [Web の移行手順書（Web Dashboard → Webapp）](hermes-webapp移行手順書.md)、[その検証結果](hermes-webapp移行手順書_検証結果.md)、[実行結果](hermes-webapp移行手順書_実行結果.md)、ホストの Hermes の手順書（`/docker/hermes-agent/operations/`、非公開） |
 
 ---
@@ -228,7 +228,7 @@ IdP（Entra）に登録するリダイレクト URI を、ワークスペース�
 
 | 項目 | 状態 |
 |---|---|
-| ワークスペース | `potofo/hermes`、版 `webapp`。2026-12-12 06:15（JST）に Update で作り直された。Coder のエージェントは v2.39.6 |
+| ワークスペース | `potofo/hermes`、版 `repo-master`。2026-12-12 06:44（JST）に Update で作り直された（その前は 06:15 に `webapp` で）。共有の作業フォルダのマウントは、変数にした後も同じホストのフォルダ。Coder のエージェントは v2.39.6 |
 | Hermes | **v1.0.2**（upstream `750c82d8`）。2026-12-12 の Update で、タグ `latest` が v1.0.0 から上がった。`Install method: docker` |
 | イメージ | `nousresearch/hermes-agent:latest`（`sha256:08cb9e4a…`） |
 | パラメーター | `hermes_version = latest`、`memory_gb = 4`、OIDC の 3 つは設定あり |

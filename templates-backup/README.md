@@ -9,7 +9,7 @@
 | [`coderserver-with-ai/`](coderserver-with-ai/) | `docker`（表示名「Docker コンテナ（code-server と AI ツール）」） | `ja-locale-23-readme`（2026-12-05） | **このフォルダ**。ここを直して push する |
 | [`dify-on-coder/`](dify-on-coder/) | `dify`（表示名「Dify」） | `p3-dify-1.20.0-es-docs`（2026-12-05） | **このフォルダ**（`src/`）。ここを直して push する |
 | [`hermes-agent/`](hermes-agent/) | `hermes-agent`（表示名「Hermes Agent (Personal)」） | `repo-master`（2026-12-12） | **このフォルダ**（2026-12-12 に運用者の PC から移した）。ここを直して push する |
-| [`personal-agent/`](personal-agent/) | `personal-agent`（表示名「Personal AI Agent」） | `wide_marvin70`（2026-11-15） | **このフォルダ**（2026-12-12 に運用者の PC から移した）。ここを直して push する |
+| [`personal-agent/`](personal-agent/) | `personal-agent`（表示名「Personal AI Agent」） | `repo-master`（2026-12-12） | **このフォルダ**（2026-12-12 に運用者の PC から移した）。ここを直して push する |
 
 - 2026-12-10 に、4 つとも Coder の Active の版と一致することを確かめた。
 - 2026-12-12 に、`hermes-agent` と `personal-agent` のマスタを運用者の PC からこのフォルダに移した。**4 つともこのフォルダがマスタ**で、ここから push する。PC の写しは使わない。
@@ -110,7 +110,7 @@ coder templates push hermes-agent -d templates-backup/hermes-agent \
 | 項目 | 内容 |
 |---|---|
 | Coder 上の名前 | `personal-agent`（表示名「Personal AI Agent」） |
-| Coder 上の版 | `wide_marvin70`（2026-11-15） |
+| Coder 上の版 | `repo-master`（2026-12-12）。このフォルダを初めて push した版。前の版 `wide_marvin70`（2026-11-15）と、`main.tf`、`build/`、変数の値は同じで、README だけが違う |
 | マスタ | **このフォルダ**。2026-12-12 に運用者の PC から移した。PC の写しは使わない |
 | 中身 | `main.tf`、`README.md`、`build/`（エージェントのアプリと Dockerfile）。変数 `image` が空なので、Coder のホストの Docker が `build/` からイメージを作る。`build/` の中身のハッシュがイメージのタグになり、中身が変わったときだけ作り直す |
 

@@ -4,7 +4,7 @@ Coder のテンプレート `hermes-agent` で、ブラウザから開く Hermes
 
 | 項目 | 内容 |
 |---|---|
-| きっかけ | ダッシュボードの上部に「The Web Dashboard is deprecated: the gateway's Webapp (`hermes webapp`) and Hermes Desktop replace it. See what a move would do with `hermes gateway migrate --backends --apply --dry-run`.」と出る（Hermes Agent v0.23.6、2026-12-10） |
+| きっかけ | ダッシュボードの上部に「The Web Dashboard is deprecated: the gateway's Webapp (`hermes webapp`) and Hermes Desktop replace it. See what a move would do with `hermes gateway migrate --backends --apply --dry-run`.」と出る（Hermes Agent v1.0.0、2026-12-10） |
 | 対象 | テンプレート `hermes-agent`（Active の版 `readme-subscriptions`）と、そのワークスペース（`potofo/hermes`） |
 | マスタ | 運用者の PC（`do_push_coder.ps1` で push）。このリポジトリの [`templates-backup/hermes-agent/`](../../../templates-backup/hermes-agent/) はバックアップ |
 | 変えるもの | テンプレートの `main.tf`（コンテナの環境変数、起動時の初期化スクリプト、アプリの表示名）と `README.md` |
@@ -18,8 +18,8 @@ Coder のテンプレート `hermes-agent` で、ブラウザから開く Hermes
 ### 1.1 Webapp とは
 
 - Webapp は、Hermes Desktop の画面をブラウザで使うもの。**gateway 自身が、自分の HTTP の待ち受けで配信する。** Web Dashboard は、gateway とは別のプロセス（`hermes dashboard`）だった。
-- 中身は、Web Dashboard と同じ Web サーバーのアプリ（`hermes_cli.web_server`）を、gateway の待ち受けに載せたもの（`gateway/run_api.py`）。そのため、次のものはそのまま使える（v0.23.6 のソースで確認）。
-  - サインイン（`dashboard_auth` のプラグイン。Entra の OIDC は `HERMES_DASHBOARD_OIDC_*` の環境変数で設定する `self_hosted` のプロバイダー）
+- 中身は、Web Dashboard と同じ Web サーバーのアプリ（`hermes_cli.web_server`）を、gateway の待ち受けに載せたもの（`gateway/run_api.py`）。そのため、次のものはそのまま使える（v1.0.0 のソースで確認）。
+  - サインイン（`dashboard_auth` のプラグイン。Entra の OIDC は `HERMES_DASHBOARD_OIDC_*` の環境変数で設定する `self-hosted` のプロバイダー）
   - サインインの経路（`/auth/...`）
   - 状態の API（`/api/status`。Coder のアプリのヘルスチェックが使う）
   - `X-Forwarded-Prefix` の扱い（中継が付ける、Coder のパスの接頭辞）
@@ -69,7 +69,7 @@ Coder のテンプレート `hermes-agent` で、ブラウザから開く Hermes
 
 | 確認 | 結果 |
 |---|---|
-| Hermes の版 | v0.23.6（`hermes webapp`、`hermes gateway migrate --backends` がある） |
+| Hermes の版 | v1.0.0（upstream `2e0157dd`、イメージのビルドは 2026-12-08。`hermes webapp`、`hermes gateway migrate --backends` がある）。2026-12-10 のワークスペースの作り直しで、タグ `latest` が v0.23.6 から上がった |
 | Webapp の状態 | `The Webapp is off.`（`webapp.enabled: false`、`port: 9120`、`public_url: ''`） |
 | プロファイル | `default` だけ。gateway は動いている（ホストに gateway が 1 つの形になっている） |
 | ダッシュボードの s6 のサービス | `HERMES_DASHBOARD` が真でなければ、起動せずに止まったままになる（`/etc/s6-overlay/s6-rc.d/dashboard/run`） |
@@ -95,10 +95,10 @@ WS=coder-potofo-hermes
 h() { docker exec -u hermes -e HOME=/opt/data $WS bash -lc "$*" 2>&1 | grep -v 'install out of sync'; }
 
 # 1) 版と状態（記録用）
-h 'hermes --version | head -1'                    # Hermes Agent v0.23.6 以上
+h 'hermes --version | sed -n 1p'                  # Hermes Agent v1.0.0 以上
 h 'hermes webapp --status'                        # The Webapp is off.
 h 'hermes config get webapp'
-h 'hermes gateway status | head -1'               # Gateway is running
+h 'hermes gateway status | sed -n 1p'             # Gateway is running（head -1 だと BrokenPipeError が出る）
 h 'hermes profile list'                           # default だけ
 
 # 2) 移行ツールの判断（何も変えない）
@@ -214,12 +214,12 @@ h() { docker exec -u hermes -e HOME=/opt/data $WS bash -lc "$*" 2>&1 | grep -v '
 # 1) 設定と配信
 h 'hermes config get webapp'           # enabled: true、host: 127.0.0.1、port: 9119、public_url: https://coder.<公開ドメイン>/hermes-oidc
 h 'hermes webapp --status'             # gateway が Webapp を配信している
-h 'hermes gateway status | head -1'    # Gateway is running
+h 'hermes gateway status | sed -n 1p'  # Gateway is running
 
 # 2) 古いダッシュボードが止まっていること
 docker exec $WS env | grep -c '^HERMES_DASHBOARD='       # 0
 h 'hermes gateway migrate --backends'                    # s6 dashboard が動いていない（移す相手が無い）
-docker exec $WS sh -c 'ps -eo args | grep -c "[h]ermes dashboard"'   # 0
+docker exec $WS pgrep -fc 'dashboard --host'           # 0（sh -c を挟まない。挟むとそのコマンド自身が数に入る）
 
 # 3) 中継経由の応答（Coder のヘルスチェックと同じ）
 docker exec $WS sh -c 'curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:9120/api/status'   # 200
@@ -265,14 +265,14 @@ docker logs $WS 2>&1 | grep -E 'coder-webapp|webapp' | tail -5
 
 ---
 
-## 10. 実施の前に確かめること（ドライランで）
+## 10. ドライランで確かめたことと、実施で確かめること
 
-次の点は、ソースを読んで判断したもので、まだ動かして確かめていない。実施の前にドライランで確かめる。
+2026-12-10 にドライランで確かめた（[検証結果](hermes-webapp移行手順書_検証結果.md)。同じイメージの使い捨てのコンテナで、空のデータから）。
 
-| # | 確かめること | 理由 |
+| # | 確かめること | 結果 |
 |---|---|---|
-| D1 | `hermes config set webapp.port 9119` が数値として保存され、`webapp_settings` が受け付けること | 文字列で保存されると、待ち受けのポートとして使えない可能性 |
-| D2 | `cont-init.d` の中で `s6-setuidgid hermes /opt/hermes/bin/hermes config set` が動くこと（`HOME`、`HERMES_HOME`、ファイルの所有者） | 初期化の段階では、ターミナルとは環境が違う |
-| D3 | 中継（`X-Forwarded-Prefix` を付ける）経由で、Webapp の画面の部品（`/assets/...`）が接頭辞付きで読めること | Webapp の画面は、ダッシュボードとは別の部品（`dist-webapp`）。接頭辞の扱いが同じかは、画面の部品の作りによる |
-| D4 | Webapp のサインインが、`self_hosted`（Entra の OIDC）で動き、前段の振り分け（`/hermes-oidc/auth/callback`）を通って戻ってくること | `webapp.public_url` が同じ値なら、リダイレクト URI は変わらない見込み |
-| D5 | ダッシュボードにあった機能（セッションの一覧、設定の画面など）が、Webapp にもあること | 画面が Hermes Desktop のものに変わる |
+| D1 | `hermes config set webapp.port 9119` が数値として保存され、`webapp_settings` が受け付けること | **確認済み**。`port: 9119`（数値）で保存され、`Serving at http://127.0.0.1:9119` |
+| D2 | `cont-init.d` の中で `s6-setuidgid hermes /opt/hermes/bin/hermes config set` が動くこと | **確認済み**。イメージの初期化スクリプトの後、gateway の前に実行され、4 つとも書けた。`config.yaml` は `hermes:hermes` の 600 のまま |
+| D3 | 中継経由で、Webapp の画面の部品が接頭辞付きで読めること | **サインインの前まで確認済み**。サインインへのリダイレクトに接頭辞が付く。画面の部品（`./assets/...` の相対参照）は中継経由で `200`。サインインの後の画面の表示は、実施のときに確かめる |
+| D4 | Webapp のサインインが `self-hosted`（Entra の OIDC）で動き、前段の振り分けを通って戻ってくること | **サインインの開始まで確認済み**。`login.microsoftonline.com` へ PKCE 付きで回り、リダイレクト URI は今と同じ（`…/hermes-oidc/auth/callback`）。中継の `hermes_oidc_return` も付く。前段の振り分けは 2026-12-12 に動きで確かめた（[README](README.md) §8.2）。Entra でのサインインの完了は、実施のときに確かめる |
+| D5 | ダッシュボードにあった機能（セッションの一覧、設定の画面など）が、Webapp にもあること | 未確認。画面が Hermes Desktop のものに変わるので、実施のときに運用者が確かめる |

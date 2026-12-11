@@ -25,6 +25,7 @@ tags: [ai, agent, docker, azure-openai]
 
 ## 管理者向け
 
-- テンプレート変数：`image`（必須で設定。レジストリ上のイメージ）、`azure_openai_endpoint`、`realtime_deployment`、`web_search_deployment`、`app_subdomain`
+- テンプレートのマスタは、リポジトリ `potofo/coder`（ブランチ `potofo/selfhost-deployment`）の `templates-backup/personal-agent/`。変数の値は `secrets/personal-agent.variables.yaml`（Git の対象外）に置き、`coder templates push personal-agent -d templates-backup/personal-agent --variables-file secrets/personal-agent.variables.yaml` で push する
+- テンプレート変数：`image`（レジストリ上の作成済みのイメージ。空なら、テンプレートの `./build` から Coder のホストの Docker でビルドする。このホストでは空）、`azure_openai_endpoint`、`realtime_deployment`、`web_search_deployment`、`app_subdomain`
 - 常時稼働にするには自動停止を無効にします：`coder templates edit <template> --default-ttl 0s`（Premium では `--allow-user-autostop=false --autostop-requirement-weekdays none --dormancy-threshold 0s --dormancy-auto-deletion 0s` も）
 - データボリュームには `prevent_destroy` が付いています。ワークスペースを削除するときは手動での対応が必要です。

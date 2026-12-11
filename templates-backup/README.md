@@ -2,17 +2,17 @@
 
 このホストの Coder で使っているテンプレートの写し。Coder にあるテンプレート（削除済みの `docker-export-test` を除く）を、すべてここに置いている。
 
-テンプレートによって、マスタ（直して push する元）の場所が違う。
+マスタ（直して push する元）は、4 つともこのフォルダ。
 
 | フォルダ | Coder 上の名前 | Coder の Active の版 | マスタ |
 |---|---|---|---|
 | [`coderserver-with-ai/`](coderserver-with-ai/) | `docker`（表示名「Docker コンテナ（code-server と AI ツール）」） | `ja-locale-23-readme`（2026-12-05） | **このフォルダ**。ここを直して push する |
 | [`dify-on-coder/`](dify-on-coder/) | `dify`（表示名「Dify」） | `p3-dify-1.20.0-es-docs`（2026-12-05） | **このフォルダ**（`src/`）。ここを直して push する |
 | [`hermes-agent/`](hermes-agent/) | `hermes-agent`（表示名「Hermes Agent (Personal)」） | `repo-master`（2026-12-12） | **このフォルダ**（2026-12-12 に運用者の PC から移した）。ここを直して push する |
-| [`personal-agent/`](personal-agent/) | `personal-agent`（表示名「Personal AI Agent」） | `wide_marvin70`（2026-11-15） | 運用者の PC。ここは Coder から取り出したバックアップ |
+| [`personal-agent/`](personal-agent/) | `personal-agent`（表示名「Personal AI Agent」） | `wide_marvin70`（2026-11-15） | **このフォルダ**（2026-12-12 に運用者の PC から移した）。ここを直して push する |
 
-- 2026-12-10 に、4 つとも Coder の Active の版と一致することを確かめた（`personal-agent` は、プレースホルダーを実値に戻した形で一致）。
-- 2026-12-12 に、`hermes-agent` のマスタを運用者の PC からこのフォルダに移した。ホスト固有の値を変数にしたので、プレースホルダーは無い（§hermes-agent）。
+- 2026-12-10 に、4 つとも Coder の Active の版と一致することを確かめた。
+- 2026-12-12 に、`hermes-agent` と `personal-agent` のマスタを運用者の PC からこのフォルダに移した。**4 つともこのフォルダがマスタ**で、ここから push する。PC の写しは使わない。
 - 2026-12-10 に、フォルダの名前を `templates/` から `templates-backup/` に変えた。フェーズ 1 から 3 の手順書と記録、`coderserver-with-ai/main.tf` のコメントは、変える前のパス（`templates/…`）で書いている。読み替えるときは `templates-backup/…` にする。
 
 ## coderserver-with-ai
@@ -105,56 +105,42 @@ coder templates push hermes-agent -d templates-backup/hermes-agent \
 - 既存のワークスペースは、Update するまで前の版のまま動く（`coder restart` ではテンプレートの変更は入らない）。
 - 構文の確認だけなら、Coder のコンテナの Terraform で `terraform init -backend=false && terraform validate` を実行する。
 
-## personal-agent（PC がマスタ）
+## personal-agent
 
-### 実値の扱い
+| 項目 | 内容 |
+|---|---|
+| Coder 上の名前 | `personal-agent`（表示名「Personal AI Agent」） |
+| Coder 上の版 | `wide_marvin70`（2026-11-15） |
+| マスタ | **このフォルダ**。2026-12-12 に運用者の PC から移した。PC の写しは使わない |
+| 中身 | `main.tf`、`README.md`、`build/`（エージェントのアプリと Dockerfile）。変数 `image` が空なので、Coder のホストの Docker が `build/` からイメージを作る。`build/` の中身のハッシュがイメージのタグになり、中身が変わったときだけ作り直す |
 
-ホスト固有の値は、`ops/render-secrets.sh sanitize` でプレースホルダーに置き換えてある（2026-12-10 の時点では該当なし）。実値は `secrets/placeholders.tsv`（Git の対象外）にある。
+### 変数
 
-取り出したときに、`render` で実値に戻すと Coder の版とバイト単位で一致することを確かめた。
+| 変数 | 内容 |
+|---|---|
+| `image` | レジストリ上の作成済みのイメージ。空なら `build/` から作る（このホストでは空） |
+| `azure_openai_endpoint` | Azure OpenAI のエンドポイント（各利用者が変えられる既定値） |
+| `realtime_deployment` | Realtime のモデルのデプロイ名（既定 `gpt-realtime-2.1-mini`） |
+| `web_search_deployment` | Web 検索に使うチャットのモデルのデプロイ名。空なら Web 検索なし |
+| `app_subdomain` | アプリをサブドメインで出す（ワイルドカードのアクセス URL が要る）。このホストでは `false` |
+| `docker_socket` | Docker のソケット（既定は空） |
 
-API キーやクライアントシークレットは、テンプレートに書かれていない（変数とパラメーターで渡す）。
+値は `secrets/personal-agent.variables.yaml`（Git の対象外）に置く。見本は [`../secrets.example/personal-agent.variables.yaml`](../secrets.example/personal-agent.variables.yaml)。2026-12-12 に、Coder の Active の版（`wide_marvin70`）に設定されていた値から作った。このフォルダは、その版とバイト単位で同じ（ホスト固有の値は書かれていない）。
 
-### 戻し方
+利用者の Azure OpenAI の API キーは、ワークスペースのパラメーターで各利用者が入れる。テンプレートには書かない。
 
-PC のマスタを失ったときに、この写しから Coder に push し直す手順。
+### Coder に反映する
 
-```sh
-cd /docker/coder
-# 実値に戻した写しを、Git の対象外の場所に作る
-mkdir -p secrets/render
-ops/render-secrets.sh render templates-backup/personal-agent secrets/render/personal-agent
-
-O=$(cat secrets/coder-operator-token.txt)
-c() { docker exec -e CODER_URL=http://localhost:7080 -e CODER_SESSION_TOKEN="$O" coder-coder-1 coder "$@"; }
-docker exec coder-coder-1 mkdir -p /tmp/push-personal
-tar -C secrets/render/personal-agent -cf - . | docker exec -i coder-coder-1 tar -C /tmp/push-personal -xf -
-c templates push personal-agent -d /tmp/push-personal --variable image=<イメージ> \
-  --name <版の名前> --message "<変更内容>" --yes
-docker exec -u 0 coder-coder-1 rm -rf /tmp/push-personal
-rm -rf secrets/render/personal-agent
-```
-
-- `personal-agent` の変数（`image`、`azure_openai_endpoint`、`realtime_deployment`、`web_search_deployment`、`app_subdomain`）のファイルは、このリポジトリにない。今の値は、Coder の画面のテンプレートの版の変数で確かめて、`--variable 名前=値` で渡す。
-
-### 取り直し方
-
-PC のマスタから push した後は、ここを取り直して最新に保つ。
+このフォルダがマスタなので、ここを直して push する。変数ファイルを渡す。
 
 ```sh
 cd /docker/coder
-O=$(cat secrets/coder-operator-token.txt)
-c() { docker exec -e CODER_URL=http://localhost:7080 -e CODER_SESSION_TOKEN="$O" coder-coder-1 coder "$@"; }
-T=personal-agent
-docker exec -u 0 coder-coder-1 rm -rf /tmp/pull-$T
-c templates pull $T /tmp/pull-$T --yes
-rm -rf templates-backup/$T && mkdir -p templates-backup/$T
-docker exec coder-coder-1 tar -C /tmp/pull-$T -cf - . | tar -C templates-backup/$T -xf -
-docker exec -u 0 coder-coder-1 rm -rf /tmp/pull-$T
-ops/render-secrets.sh sanitize $(find templates-backup/$T -type f)
-ops/render-secrets.sh check    # 0 で終わること
+coder templates push personal-agent -d templates-backup/personal-agent \
+  --variables-file secrets/personal-agent.variables.yaml \
+  --name <版の名前> --message "<変更内容>"
 ```
 
-新しい実値が出てきたら、`check` は通っても置き換わらないので、`git diff` で確かめる。必要なら `secrets/placeholders.tsv` に足してから `sanitize` し直す。その後、上の表の版と日付を直す。
-
-`personal-agent/build/` は `.gitignore` の `build/` に当たるので、コミットするときは `git add -f` で入れる。
+- `coder` CLI は、Coder のコンテナの中の CLI を、作業用ユーザー `claude-operator` のトークンで使う。フォルダと変数ファイルをコンテナの `/tmp` に置いて push し、終わったら消す。
+- `build/` も一緒に送る（イメージを作るのに使う）。`build/` は `.gitignore` の `build/` に当たるので、コミットするときは `git add -f` で入れる。
+- 既存のワークスペースは、Update するまで前の版のまま動く。`build/` を変えたときは、Update でイメージが作り直される。
+- データのボリュームには `prevent_destroy` が付いている。ワークスペースを削除するときは手動での対応が要る。

@@ -1,0 +1,10 @@
+# Values for templates-backup/personal-agent. Copy to secrets/personal-agent.variables.yaml (not committed):
+#   coder templates push personal-agent -d templates-backup/personal-agent --variables-file secrets/personal-agent.variables.yaml
+# image: a prebuilt image in a registry, or "" to build from ./build on the Coder host's Docker.
+image: ""
+# Defaults that each user may override when creating a workspace.
+azure_openai_endpoint: "https://<resource>.openai.azure.com"
+realtime_deployment: "gpt-realtime-2.1-mini"
+web_search_deployment: "<chat deployment name>"
+# true needs a wildcard access URL (CODER_WILDCARD_ACCESS_URL).
+app_subdomain: false

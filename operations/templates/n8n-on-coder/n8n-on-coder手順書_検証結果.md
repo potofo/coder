@@ -128,3 +128,66 @@ exec /docker-entrypoint.sh
 実施の前に行うこと：
 
 5. `secrets/openrouter.txt` の権限を 600 にする（手順 1 の 1)）。
+
+---
+
+## 6. 追加の検証：n8n Assistant を OpenRouter にする（2026-12-12）
+
+ワークスペース `n8n` を作り直した後、運用者が、画面の左の「Assistant」が「Get started」のままであることに気付いた。テンプレートが入れるのはワークフローの資格情報だけで、Assistant のモデルの設定は無かった（ワークスペースの DB に `instanceAi` の設定は無く、資格情報「OpenRouter (Coder)」はあった）。運用者の決定で、Assistant のモデルを環境変数で OpenRouter にする形をテンプレートに足すことにし、その前に次を確かめた。
+
+- **方法**：`n8nio/n8n:3.5.6`（テンプレートと同じ digest）の使い捨てのコンテナを、`N8N_INSTANCE_AI_ENABLED=true`、`N8N_INSTANCE_AI_MODEL=openrouter/anthropic/claude-sonnet-4.6`、`N8N_INSTANCE_AI_MODEL_API_KEY`（本物のキー。モード 600 の一時ファイルの `--env-file` で渡し、すぐに消した）で起動した。Owner は使い捨て（`dryrun@example.invalid`）を API で作った。
+- **後始末**：コンテナ（ボリュームは無し）と一時ファイルを消した。
+
+| 確認 | 結果 |
+|---|---|
+| 環境変数の名前 | `@n8n/config` の `instance-ai.config.js` に `N8N_INSTANCE_AI_ENABLED`、`N8N_INSTANCE_AI_MODEL`（既定 `anthropic/claude-opus-5-5`）、`N8N_INSTANCE_AI_MODEL_URL`、`N8N_INSTANCE_AI_MODEL_API_KEY` がある。プロバイダー `openrouter` は `OPENROUTER_API_KEY` も読む |
+| 環境変数と画面の設定の優先 | `instance-ai-settings.service.js` の `resolveModelConfig`：自己ホスト（プロキシ無し）で、環境変数にキーか URL があれば、環境変数を使う（画面の設定より優先） |
+| 設定の API（`GET /rest/assistant/settings`） | `enabled: true`、`modelEnvConfigured: true`、`envManaged.model` の `provider`、`apiKey`、`model` が `true` |
+| モデルの確認（`POST /rest/assistant/settings/verify/model`） | `ok: true`（約 1 秒） |
+| チャット（`POST /rest/instance-ai/threads` → `POST /rest/instance-ai/chat/<スレッド>`） | 応答があった（指示した文言が返った）。ログに `modelId: 'openrouter/anthropic/claude-sonnet-4.6'` |
+| 画面の初期設定の画面 | **残る。** `deriveInstanceAiSetupState` は、モデル、サンドボックス、Web 検索の 3 つがそろって `setupCompleted` にする。サンドボックスは既定で無効（`none`）なので、環境変数だけではそろわない。画面（`InstanceAiView`）は、そろうまで管理者に初期設定の画面を出す。「Set up later」はホームへ移るだけ |
+| サンドボックス無しでのチャット | サーバーのチャットの受け付け（`instance-ai.controller.js` の `chat`）が求めるのは、Assistant の有効化とモデルの設定だけ。上のチャットはサンドボックス無しで応答した |
+| OpenRouter のモデルの ID | `anthropic/claude-sonnet-4.6` は OpenRouter の一覧（`/api/v1/models`）にある。より新しい `anthropic/claude-sonnet-5.5` もある |
+
+**反映**：付録 A に変数 `instance_ai_model` と、`openrouter_api_key` があるときの 3 つの環境変数を足した。§1.2.1、§2 の N6、手順 6 の 7、§10、§11 の D6 を足した。直した `main.tf` は、Coder のコンテナの Terraform で `terraform validate` と `fmt -check` を通った。
+
+**残ること**：画面の「Assistant」のページを初期設定の画面から抜けるには、サンドボックス（Daytona か n8n の Sandbox Service）が要る。このテンプレートには無い（ホストの n8n は、自分の Sandbox Service を使っている）。
+
+---
+
+## 7. 追加の検証：Code sandbox をホストの n8n と共有する（2026-12-12）
+
+§6 の形を Update した後、運用者から「AI Assistant が開けない」と報告があった。n8n 3.5.6 の画面のコードを見ると、Assistant の入口（`/assistant` のチャット、ワークフローの画面の「Fix with Assistant」など）は、`setupCompleted`（モデル、Code sandbox、Web 検索の 3 つがそろう）を条件にしている。管理者には初期設定の画面だけが出る。§6 で「ワークフローの画面からなら使える」としたのは誤りだった（サーバーは応答するが、画面からは入れない）。Code sandbox には「使わない」の選択肢が無い。運用者の決定で、ホストの n8n（`/docker/n8n`）の Sandbox Service を共有する形にした。
+
+- **方法**：テンプレートと同じ形を使い捨てで作った。ワークスペース役の `codercom/example-base:ubuntu` を `bridge` で作って `n8n_default` にもつなぎ、`host.docker.internal:host-gateway` を足した。n8n 3.5.6 はそのネットワークの中で、§1.2.1 の環境変数（モデルとサンドボックス。キーはモード 600 の一時ファイルの `--env-file` で渡し、すぐに消した）で起動した。Owner は使い捨て。
+- **後始末**：コンテナ 2 つと一時ファイルを消した。ホストの n8n、Sandbox Service、ランナーは動いたまま（変えていない）。
+
+| 確認 | 結果 |
+|---|---|
+| 環境変数の名前（n8n 3.5.6） | `N8N_INSTANCE_AI_SANDBOX_ENABLED`、`_PROVIDER`、`_EPHEMERAL`、`_NAME_PREFIX`、`N8N_SANDBOX_SERVICE_URL`、`N8N_SANDBOX_SERVICE_API_KEY` がある（`@n8n/config`）。ホストの n8n（2.50.9）と同じ名前 |
+| ネットワーク | `bridge` と `n8n_default` の両方につながった。`sandbox-api` は `n8n_default` のアドレスに引け、キー無しの要求に `401`（届いている）。Coder（`host.docker.internal:7080/healthz`）にも `200` |
+| 設定の API（変更の前） | `sandboxEnabled: true`、`sandboxProvider: n8n-sandbox`、`sandboxEnvConfigured: true`、`modelEnvConfigured: true`。`setupCompleted: false`（Web 検索が未設定） |
+| サンドボックスの確認（`POST /rest/assistant/settings/verify/sandbox`） | `ok: true`（約 0.7 秒）。ランナーの中にサンドボックスのコンテナができた |
+| Web 検索を「使わない」（`PUT /rest/assistant/settings` の `searchDisabled: true`。画面の「Disable」と同じ） | `setupCompleted: true` になった |
+| サンドボックスを使うチャット（6×7 を計算させる） | 正しく応答した（`42`） |
+
+**反映**：付録 A に変数 `sandbox_network`、`sandbox_service_url`、`sandbox_service_api_key` と、ワークスペースのコンテナの `networks_advanced`（`bridge` と `n8n_default`）、n8n の環境変数を足した（3 つの変数がそろうときだけ）。§1.2.1、§2 の N7、手順 2 の変数ファイル、手順 6 の 7、§10、§11 の D7 を直した。`terraform validate` と `fmt -check` を通った。
+
+---
+
+## 8. 追加の検証：Web 検索の既定を「使わない」にする（2026-12-12）
+
+運用者の希望で、初期設定の画面の Web search を既定で「Disable」にし、画面を出さないようにした。
+
+- **調べたこと**：Web 検索の「使わない」（`searchDisabled`）には環境変数が無い。DB の `settings` の `instanceAi.settings`（JSON）にだけ保存され、n8n の起動のときに読まれる（`loadFromDb` → `applyAdminSettings`）。運用者のワークスペースでは、画面で選んだ後の行に `"searchDisabled":true` があり、`instanceAi.setupCompletedAt` もできていた。
+- **方法**：`n8nio/n8n:3.5.6`（テンプレートと同じ digest）の使い捨てのコンテナで、新しいボリュームから試した。最後は、付録 A の `entrypoint` のスクリプトを取り出して（ポートを 5678 にして）そのまま起動した。取り込みのファイルは試験用の資格情報にした。
+- **後始末**：コンテナと一時ファイルを消した。
+
+| 確認 | 結果 |
+|---|---|
+| 新しいボリュームで DB を先に作る | `n8n export:workflow --all` は書き出すものが無く終了コード 1 だが、DB（`database.sqlite`）とテーブルはできた（約 6 秒） |
+| スクリプトで値を入れる | 1 回目は `disabled by default`、2 回目は `already decided`（上書きしない） |
+| その後の n8n の起動 | 設定の API で `searchDisabled: true`、`enabled: true`。エラーは無し |
+| 資格情報の取り込み | 起動の後の `import:credentials` は成功（DB を先に作っても、暗号化の鍵の問題は起きない） |
+| 付録 A の起動のスクリプトそのまま（新しいボリューム） | `[coder] Assistant web search disabled by default` → `[coder] OpenRouter credential imported`。再起動で `already decided` → `imported` |
+| テンプレート | `terraform validate`、`fmt -check` を通った。`terraform console` で取り出したスクリプトは、試したものと同じ |

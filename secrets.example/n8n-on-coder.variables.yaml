@@ -1,0 +1,9 @@
+# Values for templates-backup/n8n-on-coder. Copy to secrets/n8n-on-coder.variables.yaml (not committed):
+#   coder templates push n8n -d templates-backup/n8n-on-coder --variables-file secrets/n8n-on-coder.variables.yaml
+# Generate it from secrets/openrouter.txt with the Python snippet in
+# operations/templates/n8n-on-coder/n8n-on-coder手順書.md (step 2), so the key is never typed or printed.
+openrouter_api_key: "sk-or-..."
+instance_ai_model: "openrouter/anthropic/claude-sonnet-4.6"  # optional; n8n Assistant model
+sandbox_network: "n8n_default"  # optional; host n8n network for the Assistant code sandbox
+sandbox_service_api_key: "<N8N_SANDBOX_SERVICE_API_KEY from /docker/n8n/.env>"  # optional
+timezone: "Asia/Tokyo"

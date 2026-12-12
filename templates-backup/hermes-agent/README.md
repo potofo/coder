@@ -184,6 +184,23 @@ hermes auth add openai-codex --browser --no-browser
 - **ログアウト**：`claude auth logout`、`hermes auth logout openai-codex`。ワークスペースを削除すると、ボリュームの中のログイン情報も消えます。
 - **ログインが切れたとき**：Claude は `claude auth login`、ChatGPT は `hermes auth add openai-codex` をやり直します。
 
+## Microsoft 365（Outlook、OneDrive）を使う
+
+テンプレートに、Microsoft 365 の個人契約（Outlook のメール、予定表、連絡先、To Do、OneDrive）を使う MCP サーバー `ms365`（`@softeria/ms-365-mcp-server`）が入っています。起動のたびに Hermes の `config.yaml` の `mcp_servers` に設定されます（あなたが足した設定は残ります）。
+
+最初の 1 回だけ、Coder の Terminal でサインインします。
+
+```sh
+ms365-login                 # 表示された https://www.microsoft.com/link を開き、コードを入れて、個人の Microsoft アカウントでサインインし、同意する
+ms365-login --verify-login  # サインインしたアカウントが出れば完了
+hermes mcp test ms365       # ツールの一覧が出る
+```
+
+- サインインの情報は `/opt/data/ms365-mcp/` に残るので、Restart や Update の後もそのまま使えます。
+- Hermes が新しいツールを読まないときは、ワークスペースを Restart します。
+- Teams は個人契約では使えません（Microsoft の制限）。
+- 管理者向け：テンプレートの変数 `m365_client_id`（Entra のアプリ `hermes-m365-personal`）が空なら、何も設定しません。
+
 ## アップデート
 
 **ワークスペースを再起動するだけです。**

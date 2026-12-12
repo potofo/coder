@@ -2,14 +2,15 @@
 
 このホストの Coder で使っているテンプレートの写し。Coder にあるテンプレート（削除済みの `docker-export-test` を除く）を、すべてここに置いている。
 
-マスタ（直して push する元）は、4 つともこのフォルダ。
+マスタ（直して push する元）は、すべてこのフォルダ。
 
 | フォルダ | Coder 上の名前 | Coder の Active の版 | マスタ |
 |---|---|---|---|
 | [`coderserver-with-ai/`](coderserver-with-ai/) | `docker`（表示名「Docker コンテナ（code-server と AI ツール）」） | `ja-locale-23-readme`（2026-12-05） | **このフォルダ**。ここを直して push する |
 | [`dify-on-coder/`](dify-on-coder/) | `dify`（表示名「Dify」） | `p3-dify-1.20.0-es-docs`（2026-12-05） | **このフォルダ**（`src/`）。ここを直して push する |
-| [`hermes-agent/`](hermes-agent/) | `hermes-agent`（表示名「Hermes Agent (Personal)」） | `repo-master`（2026-12-12） | **このフォルダ**（2026-12-12 に運用者の PC から移した）。ここを直して push する |
+| [`hermes-agent/`](hermes-agent/) | `hermes-agent`（表示名「Hermes Agent (Personal)」） | `repo-ms365-home`（2026-12-13） | **このフォルダ**（2026-12-12 に運用者の PC から移した）。ここを直して push する |
 | [`personal-agent/`](personal-agent/) | `personal-agent`（表示名「Personal AI Agent」） | `repo-master`（2026-12-12） | **このフォルダ**（2026-12-12 に運用者の PC から移した）。ここを直して push する |
+| [`n8n-on-coder/`](n8n-on-coder/) | `n8n`（表示名「n8n」） | `n8n-3.5.6-shorthost`（2026-12-12） | **このフォルダ**。ここを直して push する |
 
 - 2026-12-10 に、4 つとも Coder の Active の版と一致することを確かめた。
 - 2026-12-12 に、`hermes-agent` と `personal-agent` のマスタを運用者の PC からこのフォルダに移した。**4 つともこのフォルダがマスタ**で、ここから push する。PC の写しは使わない。
@@ -84,6 +85,8 @@ coder templates push docker -d templates-backup/coderserver-with-ai \
 | `shared_workspace_host_path` | 共有の作業フォルダ（ホストの Hermes の作業フォルダ）。`/opt/data/workspace` に重ねる |
 | `shared_workspace_owner_id` | 共有の作業フォルダを重ねるワークスペースの持ち主の Coder ユーザー ID。`shared_workspace_*` のどちらかが空なら、どのワークスペースにも重ねない |
 | `docker_socket` | Docker のソケット（既定は空） |
+| `m365_client_id` | Microsoft 365 の MCP サーバー（`ms365`）に使う Entra のアプリ `hermes-m365-personal` のクライアント ID。空なら設定しない（2026-12-12 追加） |
+| `m365_mcp_package` | MCP サーバーの npm パッケージ（既定 `@softeria/ms-365-mcp-server@0.204.1`） |
 
 値は `secrets/hermes-agent.variables.yaml`（Git の対象外）に置く。見本は [`../secrets.example/hermes-agent.variables.yaml`](../secrets.example/hermes-agent.variables.yaml)。
 
@@ -144,3 +147,40 @@ coder templates push personal-agent -d templates-backup/personal-agent \
 - `build/` も一緒に送る（イメージを作るのに使う）。`build/` は `.gitignore` の `build/` に当たるので、コミットするときは `git add -f` で入れる。
 - 既存のワークスペースは、Update するまで前の版のまま動く。`build/` を変えたときは、Update でイメージが作り直される。
 - データのボリュームには `prevent_destroy` が付いている。ワークスペースを削除するときは手動での対応が要る。
+
+## n8n-on-coder
+
+| 項目 | 内容 |
+|---|---|
+| Coder 上の名前 | `n8n`（表示名「n8n」） |
+| Coder 上の版 | `n8n-3.5.6-shorthost`（2026-12-12） |
+| マスタ | **このフォルダ** |
+| 中身 | `main.tf`、`README.md`、`.terraform.lock.hcl`。n8n 3.5.6（タグと digest で固定）を、Coder のエージェントのコンテナのネットワーク名前空間で動かす。OpenRouter の資格情報を起動のたびに取り込み、n8n Assistant のモデルを環境変数で OpenRouter にし、Code sandbox はホストの n8n の Sandbox Service を共有する。Web 検索は既定で使わない（起動の前に DB に入れる） |
+| 手順と記録 | [`../operations/templates/n8n-on-coder/`](../operations/templates/n8n-on-coder/) |
+
+### 変数
+
+| 変数 | 内容 |
+|---|---|
+| `n8n_image` | n8n のイメージ（タグと digest。既定 `n8nio/n8n:3.5.6@sha256:9a233a6b…`）。版を上げるときに変える（DB のマイグレーションが走る） |
+| `openrouter_api_key` | OpenRouter の API キー（sensitive）。空なら資格情報を取り込まず、n8n Assistant も設定しない |
+| `instance_ai_model` | n8n Assistant のモデル（既定 `openrouter/anthropic/claude-sonnet-4.6`）。キーは `openrouter_api_key` を使い、n8n の環境変数に入る |
+| `sandbox_network` | Assistant の Code sandbox に使う、ホストの n8n の Docker ネットワーク（`n8n_default`）。空なら使わない |
+| `sandbox_service_url` | Sandbox Service の URL（既定 `http://sandbox-api:8080`） |
+| `sandbox_service_api_key` | Sandbox Service の API キー（sensitive。`/docker/n8n/.env` の `N8N_SANDBOX_SERVICE_API_KEY`）。空なら使わない |
+| `timezone` | n8n のタイムゾーン（既定 `Asia/Tokyo`） |
+| `docker_socket` | Docker のソケット（既定は空） |
+
+値は `secrets/n8n-on-coder.variables.yaml`（Git の対象外）に置く。キーは `secrets/openrouter.txt` から作る（手順書の手順 2）。見本は [`../secrets.example/n8n-on-coder.variables.yaml`](../secrets.example/n8n-on-coder.variables.yaml)。
+
+### Coder に反映する
+
+```sh
+cd /docker/coder
+coder templates push n8n -d templates-backup/n8n-on-coder \
+  --variables-file secrets/n8n-on-coder.variables.yaml \
+  --name <版の名前> --message "<変更内容>"
+```
+
+- `coder` CLI は、Coder のコンテナの中の CLI を、作業用ユーザー `claude-operator` のトークンで使う（手順書の手順 4）。
+- `.terraform.lock.hcl` は `.gitignore` の `*.lock.hcl` に当たるので、コミットするときは `git add -f` で入れる。

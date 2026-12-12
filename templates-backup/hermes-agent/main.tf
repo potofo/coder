@@ -65,6 +65,21 @@ variable "shared_workspace_owner_id" {
   default     = ""
 }
 
+# Microsoft 365（個人契約の Outlook、OneDrive など）の MCP サーバー。
+# クライアント ID は Entra のアプリ hermes-m365-personal（パブリック クライアント、デバイスコード。
+# operations/m365/ の手順書）。空なら MCP サーバーを設定しない
+variable "m365_client_id" {
+  description = "Microsoft 365 の MCP サーバー（ms365）に使う Entra のアプリのクライアント ID。空なら設定しない"
+  type        = string
+  default     = ""
+}
+
+variable "m365_mcp_package" {
+  description = "Microsoft 365 の MCP サーバーの npm パッケージ（版を固定する）"
+  type        = string
+  default     = "@softeria/ms-365-mcp-server@0.204.1"
+}
+
 provider "docker" {
   host = var.docker_socket != "" ? var.docker_socket : null
 }
@@ -144,6 +159,23 @@ locals {
   agent_home   = "/opt/data/home"
   # VS Code Desktop・code-server・端末で最初に開くフォルダ（Hermes の作業フォルダ）
   workspace_dir = "/opt/data/workspace"
+
+  # Microsoft 365 の MCP サーバー（ms365）。トークンはボリュームに置き、コンテナを作り直しても残す。
+  # 個人の Microsoft アカウントなので、テナントは consumers（common では更新トークンが拒否される）
+  m365_enabled   = var.m365_client_id != ""
+  m365_cache_dir = "/opt/data/ms365-mcp"
+  m365_env = {
+    MS365_MCP_CLIENT_ID             = var.m365_client_id
+    MS365_MCP_TENANT_ID             = "consumers"
+    MS365_MCP_USE_KEYTAR            = "0"
+    MS365_MCP_TOKEN_CACHE_PATH      = "/opt/data/ms365-mcp/.token-cache.json"
+    MS365_MCP_SELECTED_ACCOUNT_PATH = "/opt/data/ms365-mcp/.selected-account.json"
+  }
+  m365_server = {
+    command = "npx"
+    args    = ["-y", var.m365_mcp_package]
+    env     = local.m365_env
+  }
 
   # ダッシュボード: Hermes(127.0.0.1:9119) ← 中継(127.0.0.1:9120, X-Forwarded-Prefix 付与) ← Coder
   dashboard_port   = 9119
@@ -436,6 +468,55 @@ resource "docker_container" "hermes" {
       set_webapp webapp.public_url "${local.oidc_enabled ? local.oidc_public_url : ""}"
     EOT
     , "\r", "")
+  }
+
+  # Microsoft 365 の MCP サーバー（ms365）を Hermes の config.yaml の mcp_servers に入れる（gateway の起動の前）。
+  # hermes mcp add と同じ保存の関数（危険なコマンドの検査つき）を使う。利用者が足したキー（tools など）は残す
+  dynamic "upload" {
+    for_each = local.m365_enabled ? [1] : []
+    content {
+      file       = "/etc/cont-init.d/91-coder-ms365"
+      executable = true
+      content = replace(<<-EOT
+        #!/command/with-contenv sh
+        export HOME=${local.hermes_home}
+        install -d -o hermes -g hermes -m 700 ${local.m365_cache_dir}
+        # upload の executable は所有者（root）だけの実行権なので、Terminal の hermes ユーザーでも実行できるようにする
+        chmod 755 /usr/local/bin/ms365-login
+        export M365_SERVER='${jsonencode(local.m365_server)}'
+        /command/s6-setuidgid hermes sh -c 'cd /opt/hermes && exec /opt/hermes/.venv/bin/python -' <<'PY' || echo "[coder-ms365] failed" >&2
+        import json, os
+        from hermes_cli.config import load_config
+        from hermes_cli.mcp_config import _save_mcp_server
+        want = json.loads(os.environ["M365_SERVER"])
+        cur = (load_config().get("mcp_servers") or {}).get("ms365") or {}
+        new = {**cur, **want}
+        if new != cur:
+            print("[coder-ms365] mcp_servers.ms365", "updated" if _save_mcp_server("ms365", new) else "rejected")
+        PY
+      EOT
+      , "\r", "")
+    }
+  }
+
+  # Microsoft 365 へのサインイン（最初の 1 回）。Coder の端末で ms365-login を実行し、表示された URL と
+  # コードで、個人の Microsoft アカウントにサインインする。引数を付けると、そのまま MCP サーバーに渡す（例 --verify-login）
+  dynamic "upload" {
+    for_each = local.m365_enabled ? [1] : []
+    content {
+      file       = "/usr/local/bin/ms365-login"
+      executable = true
+      content = replace(<<-EOT
+        #!/bin/sh
+        # トークンは hermes ユーザーの持ち物にする（gateway が読めるように）
+        # docker exec（root、HOME=/root）から実行されたときは、HOME も hermes ユーザーのもの（npm のキャッシュの置き場所）にする
+        if [ "$(id -u)" = 0 ]; then exec /command/s6-setuidgid hermes env HOME=${local.hermes_home} "$0" "$@"; fi
+        [ $# -gt 0 ] || set -- --login
+        exec env ${join(" ", [for k, v in local.m365_env : "${k}='${v}'"])} \
+          npx -y '${var.m365_mcp_package}' "$@"
+      EOT
+      , "\r", "")
+    }
   }
 
   # ダッシュボード前段の中継（X-Forwarded-Prefix を付与）

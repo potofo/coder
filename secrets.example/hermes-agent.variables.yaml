@@ -9,3 +9,6 @@ oidc_client_secret: "<client secret>"
 # Leave either empty to mount nothing.
 shared_workspace_host_path: "<共有の作業フォルダ(ホスト)>"
 shared_workspace_owner_id: "<Coder user ID>"
+# Microsoft 365 MCP server (ms365): client ID of the Entra app hermes-m365-personal
+# (public client, device code flow; operations/m365/). Leave empty to configure nothing.
+m365_client_id: "<client id of hermes-m365-personal>"

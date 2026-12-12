@@ -6,7 +6,7 @@ Coder のテンプレート `hermes-agent`（表示名「Hermes Agent (Personal)
 |---|---|
 | Coder 上の名前 | `hermes-agent` |
 | 表示名と説明 | 「Hermes Agent (Personal)」、「個人用 Hermes Agent を Docker で起動。再起動するだけで最新版にアップデート」 |
-| Active の版 | `repo-master`（2026-12-12） |
+| Active の版 | `repo-ms365-home`（2026-12-13） |
 | 版の数 | 19（[§13](#13-版の履歴)） |
 | マスタ | **このリポジトリの [`templates-backup/hermes-agent/`](../../../templates-backup/hermes-agent/)**（2026-12-12 に運用者の PC から移した）。このサーバーから push する |
 | ファイル | `main.tf`、`README.md`、`dashboard-proxy.py`。ホスト固有の値は変数にし、値は `secrets/hermes-agent.variables.yaml`（Git の対象外）に置く |
@@ -256,6 +256,9 @@ IdP（Entra）に登録するリダイレクト URI を、ワークスペース�
 | 2026-12-05 | `readme-subscriptions` | `claude-operator` | README に Claude と ChatGPT のサブスクリプションの使い方を追加 |
 | 2026-12-12 | `webapp` | `claude-operator` | 画面を Web Dashboard から gateway の Webapp に切り替え（[実行結果](hermes-webapp移行手順書_実行結果.md)） |
 | 2026-12-12 | `repo-master` | `claude-operator` | このリポジトリのマスタ（`templates-backup/hermes-agent/`）を初めて push。共有の作業フォルダの値を変数にし、README の push の手順を直した。動作は `webapp` と同じ（Active） |
+| 2026-12-12 | `repo-ms365` | `claude-operator` | Microsoft 365 の MCP サーバー `ms365` を足した（変数 `m365_client_id`、`m365_mcp_package`。起動のたびに `/etc/cont-init.d/91-coder-ms365` が `config.yaml` の `mcp_servers.ms365` を設定し、`/usr/local/bin/ms365-login` でサインインする）。[m365 の手順書](../../m365/m365個人アカウント連携アプリ作成手順書.md) |
+| 2026-12-13 | `repo-ms365-chmod` | `claude-operator` | `ms365-login` が Terminal（hermes ユーザー）で `Permission denied` になった（`upload` の `executable` は所有者の root だけの実行権 744）。`91-coder-ms365` で `chmod 755` するようにした |
+| 2026-12-13 | `repo-ms365-home` | `claude-operator` | ホストから `docker exec … ms365-login`（root）で実行すると、hermes ユーザーに切り替えても `HOME=/root` のままで、npm が `/root/.npm` に書けず `EACCES` になった。切り替えるときに `HOME=/opt/data` にした（Active） |
 
 2026-12-05 までの `claude-operator` の版と `webapp` は、Coder から取り出した写しを直して push したもの。2026-12-12 にマスタをこのリポジトリに移したので、PC の写しは使わない（PC から push すると、ここでの変更が消える）。
 

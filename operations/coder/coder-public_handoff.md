@@ -16,7 +16,7 @@
 3. **ログインは Entra ID の OIDC だけ。** パスワードログイン、Coder 社が管理する GitHub ログイン、OIDC での新規登録は止めてある。ユーザーは管理者が Coder で作り、Entra のエンタープライズアプリで「割り当てが必要」にした人だけが入れる。
 4. **TLS は CloudFront（ACM の `*.<公開ドメイン>`）で終端する。** Lightsail から <自宅サーバー> までは WireGuard の中を HTTP で通す。CloudFront を迂回した Lightsail への直接アクセスは、`X-Origin-Verify` ヘッダーの検査で 403 にしている。
 5. **7080 番は IPv4 だけに公開し、Lightsail（`<WireGuard通信IP(Lightsail)>`）からだけ受け付ける。** `DOCKER-USER` の `CODER` チェーン（`ops/firewall.sh`、`coder-firewall.service`）で絞る。IPv6 には公開しない。
-6. **Coder の版は `v2.39.6` に固定**（`latest` をやめた。2026-12-10 に v2.39.1 から更新。[手順書](coderアップデート手順書_v2.39.1-v2.39.6.md)）。
+6. **Coder の版は `v2.39.7` に固定**（`latest` をやめた。2026-12-10 に v2.39.1 から v2.39.6 に更新（[手順書](coderアップデート手順書_v2.39.1-v2.39.6.md)）、2026-12-18 に v2.39.7 に更新（[手順書](coderアップデート手順書_v2.39.6-v2.39.7.md)））。
 7. **Owner は Entra の OIDC ユーザー `potofo`。** パスワードの旧ユーザー `<管理者ユーザー名>` は OIDC に切り替えられなかったため（§7）、新しいユーザーを作り、ワークスペースを `potofo/development` として作り直した。
 8. コミュニティ版（ライセンスなし）で運用する。Group Sync、Role Sync、SCIM は Premium のため使えない。ユーザーの停止は Coder 側で手動で行う（§8）。
 
@@ -72,7 +72,7 @@
 
 | 設定 | 値 | 理由 |
 |---|---|---|
-| `image` | `ghcr.io/coder/coder:v2.39.6` | 版の固定 |
+| `image` | `ghcr.io/coder/coder:v2.39.7` | 版の固定 |
 | `group_add` | `"983"` | Docker ソケットを使うため（ホストの docker グループ）。upstream の `compose.yaml` は変えない |
 | `ports: !override` | `"0.0.0.0:7080:7080"` | IPv4 だけに公開する（IPv6 の素通りを防ぐ） |
 | `CODER_ACCESS_URL` | `https://coder.<公開ドメイン>`（`secrets/compose.env`） | |
@@ -258,7 +258,7 @@ docker exec -it coder-coder-1 coder server create-admin-user --help
 |---|---|
 | ユーザー | `claude-operator`。役割は Template Admin だけ。ログインの種類は oidc、メールは実在しない `claude-operator@example.invalid`（Entra にこのユーザーはおらず、パスワードログインも止めてあるので、誰もログインできない。使えるのはトークンだけ） |
 | サービスアカウントにしなかった理由 | ログインの種類 `none`（サービスアカウント）は Premium の機能（`coderd/users.go`） |
-| トークン | 名前 `claude-operator`、30 日（`CODER_MAX_TOKEN_LIFETIME` の上限）。`secrets/coder-operator-token.txt`（`600`）。期限 2026-12-21 |
+| トークン | 名前 `claude-operator-20261218`（2026-12-18 に作り直した。前の `claude-operator` は削除）、30 日（`CODER_MAX_TOKEN_LIFETIME` の上限）。`secrets/coder-operator-token.txt`（`600`）。期限 2027-01-17（JST） |
 | できないこと | ほかのユーザーのワークスペースの Update や設定変更（利用者が画面で行う） |
 
 使い方:

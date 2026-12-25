@@ -11,7 +11,7 @@ Coder のテンプレート `hermes-agent`（表示名「Hermes Agent (Personal)
 | マスタ | **このリポジトリの [`templates-backup/hermes-agent/`](../../../templates-backup/hermes-agent/)**（2026-12-12 に運用者の PC から移した）。このサーバーから push する |
 | ファイル | `main.tf`、`README.md`、`dashboard-proxy.py`。ホスト固有の値は変数にし、値は `secrets/hermes-agent.variables.yaml`（Git の対象外）に置く |
 | 使っているワークスペース | `potofo/hermes` の 1 つ（版 `repo-master`） |
-| 関係する文書 | [Web の移行手順書（Web Dashboard → Webapp）](hermes-webapp移行手順書.md)、[その検証結果](hermes-webapp移行手順書_検証結果.md)、[実行結果](hermes-webapp移行手順書_実行結果.md)、ホストの Hermes の手順書（`/docker/hermes-agent/operations/`、非公開） |
+| 関係する文書 | [Web の移行手順書（Web Dashboard → Webapp）](hermes-webapp移行手順書.md)、[その検証結果](hermes-webapp移行手順書_検証結果.md)、[実行結果](hermes-webapp移行手順書_実行結果.md)、[Hermes のアップデート手順書（v1.0.6 → v1.1.1）](hermes-agent_v1.0.6-v1.1.1アップデート手順書.md)、ホストの Hermes の手順書（`/docker/hermes-agent/operations/`、非公開） |
 
 ---
 
@@ -228,9 +228,9 @@ IdP（Entra）に登録するリダイレクト URI を、ワークスペース�
 
 | 項目 | 状態 |
 |---|---|
-| ワークスペース | `potofo/hermes`、版 `repo-master`。2026-12-12 06:44（JST）に Update で作り直された（その前は 06:15 に `webapp` で）。共有の作業フォルダのマウントは、変数にした後も同じホストのフォルダ。Coder のエージェントは v2.39.6 |
-| Hermes | **v1.0.2**（upstream `750c82d8`）。2026-12-12 の Update で、タグ `latest` が v1.0.0 から上がった。`Install method: docker` |
-| イメージ | `nousresearch/hermes-agent:latest`（`sha256:08cb9e4a…`） |
+| ワークスペース | `potofo/hermes`、版 `repo-master`。2026-12-12 06:44（JST）に Update で作り直された（その前は 06:15 に `webapp` で）。共有の作業フォルダのマウントは、変数にした後も同じホストのフォルダ。Coder のエージェントは v2.39.7（2026-12-26 の Restart で） |
+| Hermes | **v1.1.1**（upstream `4f198968`）。2026-12-26 の Restart で、タグ `latest` が v1.0.6 から上がった（[手順書](hermes-agent_v1.0.6-v1.1.1アップデート手順書.md)、[実行結果](hermes-agent_v1.0.6-v1.1.1アップデート手順書_実行結果.md)）。その前は 2026-12-12 の Update で v1.0.2、2026-12-18 の Restart で v1.0.6。設定のバージョンは 61。`Install method: docker` |
+| イメージ | `nousresearch/hermes-agent:latest`（`sha256:ddd4943c…`、v1.1.1） |
 | パラメーター | `hermes_version = latest`、`memory_gb = 4`、OIDC の 3 つは設定あり |
 | メモリ | 上限 4 GiB、使用 約 0.7 GiB（作り直しの直後） |
 | データ | `/opt/data` は約 5.3 GB |

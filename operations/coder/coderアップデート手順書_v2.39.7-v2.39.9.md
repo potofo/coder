@@ -17,6 +17,7 @@
 - [v2.39.9 のリリースノート](https://github.com/coder/coder/releases/tag/v2.39.9)（2026-12-23 公開。修正 1 つ）
 - [Upgrade](https://coder.com/docs/install/operate/upgrade)、[リリースとサポートの方針](https://coder.com/docs/reference/releases)
 - 前回の更新の [実行結果](coderアップデート手順書_v2.39.6-v2.39.7_実行結果.md)
+- 本書のドライランの [検証結果](coderアップデート手順書_v2.39.7-v2.39.9_検証結果.md)（2026-12-26。指摘は本書に反映済み）
 - 別のオリジンからの要求の判定の実装：このリポジトリの v2.39.8 の `coderd/workspaceapps/proxy.go`（`allowAppRequestOrigin`、#33978 のバックポート `592e848ce5`）
 
 ---
@@ -53,13 +54,14 @@ v2.39.8 のそのほかの修正：Go 1.26.12、websocket のライブラリの�
 - パス型のアプリ（`https://coder.<公開ドメイン>/@<owner>/<ws>/apps/<slug>`）では、`Origin` が Coder のアクセス URL の host と同じもの
 - サブドメイン型のアプリ（`*.coder.<公開ドメイン>`）では、`Origin` が同じ持ち主のほかのサブドメイン型のアプリのもの
 
-拒否されるのは、**別のサイトのページから、非公開のアプリに POST や WebSocket を送ったとき**だけ。この環境のアプリごとの判断:
+拒否されるのは、**別のサイトのページから、非公開のアプリに POST や WebSocket を送ったとき**だけ。この環境のワークスペースのアプリは 7 つで、**すべて共有の水準が `owner`（非公開。#33978 の対象）**。サブドメイン型は `dify/dify` と `n8n/n8n`、ほか（`development/code-server`、`hermes/dashboard`、`hermes/code-server`、`hermes/tmux`、`personal-agent/personal-agent`）はパス型（2026-12-26 に確かめた）。アプリごとの判断:
 
 | アプリ | 型 | 判断 |
 |---|---|---|
 | Dify（`dify--dify--<owner>.coder.<公開ドメイン>`） | サブドメイン | Dify の画面と API は同じ host（`CONSOLE_API_URL` もこの host にしてある）。SSO は「Dify」ボタンのリンク（GET）。Microsoft のプラグインの OAuth の戻りは GET。**影響なし** |
 | n8n（`n8n--n8n--<owner>.coder.<公開ドメイン>`） | サブドメイン | 画面、API、push の WebSocket は同じ host。Microsoft の OAuth の戻りは GET。外のサービスからの Webhook は、もともと Coder のサインインを通れないので使っていない。**影響なし** |
 | Hermes Webapp（`/@<owner>/hermes.main/apps/dashboard/`） | パス | 画面と API は Coder と同じ host。Hermes の OIDC の戻りは GET（Hermes は `form_post` を使わない。v1.1.1 のイメージで確かめた）で、`/hermes-oidc` は前段の nginx が受けて 302 で振り分ける。**影響なし** |
+| personal-agent（`/@<owner>/personal-agent/apps/personal-agent/`） | パス | 画面は Coder と同じ host。**影響なし** |
 | code-server、tmux、Web ターミナル | パスまたは Coder の画面 | 同じ host からの WebSocket。**影響なし** |
 
 - 前段（CloudFront、Lightsail の nginx）が `Host` を書き換えていても、ブラウザは同じオリジンの要求に `Sec-Fetch-Site: same-origin` を付けるので通る。
@@ -81,9 +83,9 @@ v2.39.8 のそのほかの修正：Go 1.26.12、websocket のライブラリの�
 | U1 | 実施日時 | 利用の少ない時間帯。利用者に 1 分ほど止まることを伝える |
 | U2 | 上げる版 | `v2.39.9`。実施日に v2.39.x の新しいパッチが出ていれば、その最新版を使い、本書の `v2.39.9` を読み替える（§1.2 の表に、その版の変更を足して確かめる） |
 | U3 | 動いているワークスペースの扱い | 作業後に各自（または管理者）が再起動する。止めずに作業してよい |
-| U4 | 未コミットの変更 | 実施の前にコミットしておく（手順 1 の 1) で `git status --short` が空であることを確かめるため）。GitHub へのプッシュは、このサーバーのトークンが無効になっていて 2026-12-26 の時点ではできないが、ローカルのコミットがあれば足りる |
+| U4 | 未コミットの変更 | 実施の前にコミットしておく（手順 1 の 1) で `git status --short` が空であることを確かめるため）。2026-12-26 に `gh auth login` と `gh auth setup-git` でプッシュできるようになった |
 | U5 | 作業用ユーザーのトークンの期限 | `claude-operator-20261218` の期限は 2027-01-17（[coder-public_handoff.md](coder-public_handoff.md) §8.4）。実施がそれより後なら、先に作り直す |
-| U7 | **ghcr.io の認証情報** | このサーバーの Docker に保存されている `ghcr.io` の認証情報（`/root/.docker/config.json`）が無効で、`docker manifest inspect` と `docker pull` が `denied` になる（2026-12-26 に確かめた。認証情報なしなら通る）。`ghcr.io/coder/coder` は公開のイメージなので、**実施の前に運用者が `docker logout ghcr.io` で消すか、有効なトークンで `docker login ghcr.io` し直す**。ほかに ghcr.io の非公開のイメージを使っていないかは、運用者が判断する |
+| U7 | **ghcr.io の認証情報** | このサーバーの Docker に保存されている `ghcr.io` の認証情報（`/root/.docker/config.json`）が無効で、`docker manifest inspect` と `docker pull` が `denied` になる（2026-12-26 に確かめた。認証情報なしなら通る）。`ghcr.io/coder/coder` は公開のイメージなので、**実施の前に運用者が `docker logout ghcr.io` で消すか、有効なトークンで `docker login ghcr.io` し直す**。このサーバーでは VoxShelf の非公開のイメージ（`ghcr.io/potofo/voxshelf-*`）も ghcr.io から取得しているので、**ログアウトではなく、`read:packages` のトークンで `docker login ghcr.io` し直すのを勧める**。済ませられないときは、手順 1 の 2) と手順 2 の 2) を、認証情報の無い一時の設定で行う（各手順の注記。[検証結果](coderアップデート手順書_v2.39.7-v2.39.9_検証結果.md) の #1） |
 | U6 | 画面の確認の時間 | 手順 3 の表の 3 から 6（アプリの中の保存と会話）は、§1.3 の確認なので省かない。運用者と 15 分ほど |
 
 ---
@@ -103,6 +105,8 @@ git status --short                         # 何も出ないこと（U4）
 
 # 2) 新しいイメージがあること（取得は手順 2 で行う）。denied になるときは U7
 docker manifest inspect ghcr.io/coder/coder:v2.39.9 >/dev/null && echo OK
+#   U7 を済ませられないときの代わり（認証情報の無い一時の設定。運用者の設定は変えない）
+#   G=$(mktemp -d); DOCKER_CONFIG=$G docker manifest inspect ghcr.io/coder/coder:v2.39.9 >/dev/null && echo OK
 
 # 3) 設定ファイル
 cp -p compose.override.yaml compose.override.yaml.bak.$ts
@@ -130,6 +134,9 @@ docker compose config --images             # coder が v2.39.9、database が po
 
 # 2) 先にイメージを取得する（停止時間を短くするため）
 docker compose pull coder
+#   U7 を済ませられないときは、上の行の代わりに次を実行する（3) の up -d は、ローカルにあるイメージを使い、取得しに行かない）
+#   DOCKER_CONFIG=$G docker pull ghcr.io/coder/coder:v2.39.9; rmdir $G
+docker image inspect ghcr.io/coder/coder:v2.39.9 --format '{{.Id}}'   # ローカルにあること
 
 # 3) coder だけ作り直す（database はそのまま）
 docker compose up -d coder

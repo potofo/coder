@@ -379,13 +379,13 @@ resource "coder_script" "code_server_ja" {
   EOT
 }
 
-# Claude Code (native CLI), Kiro CLI, Grok CLI, Node.js LTS, tmux (+ claude-tmux) and "python"/"pip" names, installed
+# Claude Code (native CLI), Kiro CLI, Grok CLI, Antigravity CLI, Node.js LTS, tmux (+ claude-tmux) and "python"/"pip" names, installed
 # under the persistent home volume (the container is recreated on every start). Installs only what
 # is missing. Then installs the workspace guide (Welcome page > Tutorials) for code-server and
 # VS Code Desktop.
 resource "coder_script" "dev_tools" {
   agent_id     = coder_agent.main.id
-  display_name = "Claude Code CLI / Kiro CLI / Grok CLI / Node.js / Python / tmux / Guide"
+  display_name = "Claude Code CLI / Kiro CLI / Grok CLI / Antigravity CLI / Node.js / Python / tmux / Guide"
   icon         = "/icon/nodejs.svg"
   run_on_start = true
   script       = <<-EOT
@@ -434,6 +434,16 @@ resource "coder_script" "dev_tools" {
       [ -x "$BIN/grok" ] || echo "Grok CLI install failed; will retry on next start"
     fi
     [ -x "$BIN/grok" ] && echo "$("$BIN/grok" --version 2>/dev/null | head -1)"
+
+    # --- Antigravity CLI (Google's successor to Gemini CLI for personal accounts; official installer,
+    #     verifies checksums, installs to ~/.local/bin/agy and updates itself). The installer also
+    #     adds ~/.local/bin to PATH in ~/.bashrc and ~/.profile and has no option to skip that. ---
+    if ! [ -x "$BIN/agy" ]; then
+      echo "Installing Antigravity CLI ..."
+      curl -fsSL https://antigravity.google/cli/install.sh | bash || true
+      [ -x "$BIN/agy" ] || echo "Antigravity CLI install failed; will retry on next start"
+    fi
+    [ -x "$BIN/agy" ] && echo "agy $("$BIN/agy" --version 2>/dev/null | head -1)"
 
     # --- tmux: keeps CLI agents (claude) running after you disconnect or close VS Code.
     #     The container is recreated on every start, so the .deb files are kept in the home volume. ---
@@ -502,6 +512,8 @@ resource "coder_script" "dev_tools" {
     KIRO=$(kiro-cli --version 2>/dev/null | awk '{print $2}' || echo "-")
     GROK=$(grok --version 2>/dev/null | awk 'NR == 1 {print $2}')
     [ -n "$GROK" ] || GROK="未インストール"
+    AGY=$(agy --version 2>/dev/null | awk 'NR == 1 {print $1}')
+    [ -n "$AGY" ] || AGY="未インストール"
 
     # --- VS Code Desktop (Remote): its extensions live in ~/.vscode-server/extensions, separate from
     #     code-server's. Install Claude Code there with the server's own CLI (VS Code Marketplace).
@@ -628,6 +640,12 @@ resource "coder_script" "dev_tools" {
                 "media": { "markdown": "media/04c-grok-cli.md" }
               },
               {
+                "id": "antigravity-cli",
+                "title": "Antigravity CLI を使う（Gemini）",
+                "description": "ターミナルで agy と入力すると、Google の Gemini のエージェントが起動します。\n[ターミナルを開く](command:workbench.action.terminal.new)",
+                "media": { "markdown": "media/04d-antigravity-cli.md" }
+              },
+              {
                 "id": "keep-running",
                 "title": "切断しても AI エージェントを動かし続ける",
                 "description": "長い作業は tmux の中の Claude Code CLI で動かすと、ブラウザや VS Code を閉じても止まりません。\n[ターミナルを開く](command:workbench.action.terminal.new)",
@@ -662,6 +680,7 @@ resource "coder_script" "dev_tools" {
     | Kiro for VS Code | 拡張機能 | 右側のペインの Kiro |
     | Kiro CLI | $KIRO | \`kiro-cli\` |
     | Grok CLI | $GROK | \`grok\` |
+    | Antigravity CLI（Gemini） | $AGY | \`agy\` |
     | Python | $PY | \`python\` / \`python3\` / \`pip\` |
     | Node.js（LTS） | $NODE（npm $NPM） | \`node\` / \`npm\` / \`npx\` |
     | tmux | $TMUXV | \`tmux\` / \`claude-tmux\` |
@@ -847,6 +866,45 @@ resource "coder_script" "dev_tools" {
     - 長い作業を切断後も続けたいときは、tmux の中で動かします（「切断しても AI エージェントを動かし続ける」を参照）。
     MD
 
+    cat > "$E/media/04d-antigravity-cli.md" <<'MD'
+    # Antigravity CLI を使う（Gemini）
+
+    ターミナルで `agy` と入力すると、Google の Gemini のエージェントが起動します。個人の Google アカウント（無料、Google AI Pro / Ultra）では、2026 年 6 月 18 日に Gemini CLI がこの Antigravity CLI に置き換わりました。
+
+    ## はじめて使うとき（ログイン）
+
+    このワークスペースにはブラウザがないので、**手元の PC のブラウザ**でログインします。
+
+    ```bash
+    agy login --no-browser
+    ```
+
+    1. 表示された URL を手元の PC のブラウザで開き、Google アカウントでサインインします。
+    2. ブラウザに表示された認証コードを、ターミナルに貼り付けて Enter を押します。
+
+    ログインできたかは `agy login --status` で確かめられます。
+
+    > ワークスペースを再起動した後に「not signed in」と出たら、もう一度ログインしてください。
+
+    ## 使い方
+
+    ```bash
+    cd ~/projects/my-new-app
+    agy
+    ```
+
+    | コマンド | 内容 |
+    |---|---|
+    | `agy` | 対話モードで起動 |
+    | `agy -i "このリポジトリの構成を説明して"` | 最初の指示を付けて起動 |
+    | `agy -p "テストを実行して結果を要約して"` | 結果だけを出力して終了 |
+    | `agy --continue` | 直前の会話を続ける |
+    | `agy update` | 新しい版に更新（ふだんは自動で更新されます） |
+
+    - 設定は `~/.gemini/antigravity-cli` に残ります。`GEMINI.md` と `AGENTS.md` は、Gemini CLI と同じように読まれます。
+    - 長い作業を切断後も続けたいときは、tmux の中で動かします（「切断しても AI エージェントを動かし続ける」を参照）。
+    MD
+
     cat > "$E/media/06-keep-running.md" <<'MD'
     # 切断しても AI エージェントを動かし続ける
 
@@ -871,6 +929,7 @@ resource "coder_script" "dev_tools" {
     - ブラウザを閉じても、PC の電源を切っても続きます。別の PC からつないで戻ることもできます。
     - Kiro CLI を動かすときは `tmux new -As kiro kiro-cli`（戻るときも同じコマンド）。
     - Grok CLI を動かすときは `tmux new -As grok grok`（戻るときも同じコマンド）。
+    - Antigravity CLI を動かすときは `tmux new -As agy agy`（戻るときも同じコマンド）。
 
     ## 止まるとき
 

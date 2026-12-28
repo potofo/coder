@@ -129,11 +129,11 @@
 
 ### 3.5 テンプレート
 
-- Coder 上のテンプレート名は `coder-server`（以前は `docker`）、有効な版は `ja-locale-24-grok-cli`（2026-12-29。Grok CLI とチュートリアルの手順を追加）。以前の `ja-locale-21-guide-kiro-vscode`（2026-11-28。チュートリアルに Kiro for VS Code の手順を追加）。その前の `ja-locale-20-kiro-ext` で Kiro for VS Code を追加した。その前の `ja-locale-19-workspace-mount`（2026-11-22）で §3.6 のマウントを追加した。それより前の版の履歴は [実行結果](coder構築手順書_実行結果.md) §7。
+- Coder 上のテンプレート名は `coder-server`（以前は `docker`）、有効な版は `ja-locale-25-antigravity-cli`（2026-12-29。Gemini CLI の後継の Antigravity CLI とチュートリアルの手順を追加）。その前の `ja-locale-24-grok-cli`（2026-12-29）で Grok CLI を追加した。以前の `ja-locale-21-guide-kiro-vscode`（2026-11-28。チュートリアルに Kiro for VS Code の手順を追加）。その前の `ja-locale-20-kiro-ext` で Kiro for VS Code を追加した。その前の `ja-locale-19-workspace-mount`（2026-11-22）で §3.6 のマウントを追加した。それより前の版の履歴は [実行結果](coder構築手順書_実行結果.md) §7。
 - このブランチの [`templates-backup/coderserver-with-ai/`](../../templates-backup/coderserver-with-ai/) は、その版を写し、ホスト固有の値（ワークスペースの中の Docker のネットワーク、ホスト名）を Terraform の変数にしたもの。変数に実値を入れると Coder 上の版と同じ内容になる。Coder 上の版は変数化していない（[templates-backup/README.md](../../templates-backup/README.md)）。
 - 主な中身:
   - code-server（日本語、`--reconnection-grace-time 2592000`、最初はフォルダーを開かない、ダイアログと Git のクローン先は `~/projects`）
-  - Claude Code（VS Code 拡張機能と CLI）、Kiro for VS Code（code-server の拡張機能。Open VSX の `kiro.kiro-for-vscode`）、Kiro CLI、Grok CLI、Node.js、Python、`tmux`（`claude-tmux` で切断しても動かし続ける）
+  - Claude Code（VS Code 拡張機能と CLI）、Kiro for VS Code（code-server の拡張機能。Open VSX の `kiro.kiro-for-vscode`）、Kiro CLI、Grok CLI、Antigravity CLI（`agy`）、Node.js、Python、`tmux`（`claude-tmux` で切断しても動かし続ける）
   - ワークスペースごとの Docker（dind。unix ソケットだけで待ち受け、TCP の 2375 番は開けない）
   - 「ようこそ」画面のチュートリアル（拡張機能 `potofo.workspace-guide`）
 - code-server の Webview（Claude Code のパネルなど）は Service Worker を使うため HTTPS が必須。`https://coder.<公開ドメイン>` で表示されることを確認する（手順書 手順 9 の #5）。

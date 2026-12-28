@@ -379,6 +379,17 @@ resource "coder_script" "code_server_ja" {
   EOT
 }
 
+# "tmux" button on the workspace page: a browser terminal attached to the tmux session "main"
+# (created if missing), so work in it continues after the browser is closed. coder_script.dev_tools
+# installs tmux after every start, so wait for it, and fall back to a plain shell if it never comes.
+resource "coder_app" "tmux" {
+  agent_id     = coder_agent.main.id
+  slug         = "tmux"
+  display_name = "tmux"
+  icon         = "/icon/tmux.svg"
+  command      = "bash -c 'command -v tmux >/dev/null || echo tmux の準備を待っています...; for i in $(seq 1 90); do command -v tmux >/dev/null && exec env SHELL=/bin/bash tmux -u new-session -A -s main -c ~/projects; sleep 2; done; echo tmux が見つからないため、通常のシェルを開きます。; exec bash -l'"
+}
+
 # Claude Code (native CLI), Kiro CLI, Grok CLI, Antigravity CLI, Node.js LTS, tmux (+ claude-tmux) and "python"/"pip" names, installed
 # under the persistent home volume (the container is recreated on every start). Installs only what
 # is missing. Then installs the workspace guide (Welcome page > Tutorials) for code-server and
@@ -683,7 +694,7 @@ resource "coder_script" "dev_tools" {
     | Antigravity CLI（Gemini） | $AGY | \`agy\` |
     | Python | $PY | \`python\` / \`python3\` / \`pip\` |
     | Node.js（LTS） | $NODE（npm $NPM） | \`node\` / \`npm\` / \`npx\` |
-    | tmux | $TMUXV | \`tmux\` / \`claude-tmux\` |
+    | tmux | $TMUXV | \`tmux\` / \`claude-tmux\`、Coder の画面の「tmux」ボタン |
 
     ## VS Code の拡張機能（インストール済み）
 
@@ -930,6 +941,14 @@ resource "coder_script" "dev_tools" {
     - Kiro CLI を動かすときは `tmux new -As kiro kiro-cli`（戻るときも同じコマンド）。
     - Grok CLI を動かすときは `tmux new -As grok grok`（戻るときも同じコマンド）。
     - Antigravity CLI を動かすときは `tmux new -As agy agy`（戻るときも同じコマンド）。
+
+    ## Coder の画面から tmux を開く
+
+    Coder のワークスペースの画面にある「**tmux**」ボタンを押すと、VS Code を開かずに、ブラウザのターミナルで tmux を使えます。
+
+    - セッション `main` につながります（なければ ~/projects で作ります）。タブを閉じても中の処理は続き、もう一度押すと同じ画面に戻ります。
+    - `claude-tmux` などで作ったほかのセッションに移るときは、`Ctrl-b` を押してから `s` で一覧から選びます。
+    - VS Code のターミナルから同じセッションに入るときは `tmux attach -t main`。
 
     ## 止まるとき
 

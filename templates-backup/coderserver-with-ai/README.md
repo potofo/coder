@@ -17,6 +17,7 @@ Docker コンテナを [Coder のワークスペース](https://coder.com/docs/u
 |---|---|
 | エディター | code-server（日本語の言語パック、Claude Code と Kiro for VS Code の拡張機能）。VS Code Desktop から接続したときも、Claude Code の拡張機能を入れる |
 | AI のツール | Claude Code CLI（`claude`）、Kiro CLI（`kiro-cli`）、Grok CLI（`grok`）、Antigravity CLI（`agy`。Gemini CLI の後継）、tmux（`claude-tmux` で、接続を切っても Claude Code CLI を動かし続けられる） |
+| tmux のボタン | ワークスペースの画面の「tmux」で、ブラウザのターミナルから tmux のセッション `main` に接続する（なければ作る）。タブを閉じても処理は続く |
 | 言語 | Python（`python`、`pip`）、Node.js の LTS（`node`、`npm`、`npx`） |
 | Docker | ワークスペース専用の Docker（特権の `docker:29.9.3-dind`）。ワークスペースと同じネットワークを使うので、`docker run -p` で出したポートにワークスペースの `localhost` で届く |
 | 案内 | code-server の「ようこそ」画面の「チュートリアル」に、ワークスペースの使い方の案内を入れる |

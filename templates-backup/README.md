@@ -6,7 +6,7 @@
 
 | フォルダ | Coder 上の名前 | Coder の Active の版 | マスタ |
 |---|---|---|---|
-| [`coderserver-with-ai/`](coderserver-with-ai/) | `docker`（表示名「Docker コンテナ（code-server と AI ツール）」） | `ja-locale-23-readme`（2026-12-05） | **このフォルダ**。ここを直して push する |
+| [`coderserver-with-ai/`](coderserver-with-ai/) | `coder-server`（表示名「Docker コンテナ（code-server と AI ツール）」） | `ja-locale-24-grok-cli`（2026-12-29） | **このフォルダ**。ここを直して push する |
 | [`dify-on-coder/`](dify-on-coder/) | `dify`（表示名「Dify」） | `p3-dify-1.20.0-es-docs`（2026-12-05） | **このフォルダ**（`src/`）。ここを直して push する |
 | [`hermes-agent/`](hermes-agent/) | `hermes-agent`（表示名「Hermes Agent (Personal)」） | `repo-ms365-home`（2026-12-13） | **このフォルダ**（2026-12-12 に運用者の PC から移した）。ここを直して push する |
 | [`personal-agent/`](personal-agent/) | `personal-agent`（表示名「Personal AI Agent」） | `repo-master`（2026-12-12） | **このフォルダ**（2026-12-12 に運用者の PC から移した）。ここを直して push する |
@@ -20,9 +20,9 @@
 
 | 項目 | 内容 |
 |---|---|
-| Coder 上の名前 | `docker`（名前は変えていない） |
+| Coder 上の名前 | `coder-server`（以前は `docker`。2026-12-29 に、名前が変わっていることを確かめた） |
 | 写し元の版 | `ja-locale-21-guide-kiro-vscode`（2026-11-28）。`ja-locale-18-guide-version` を Coder のデータベースから取り出し、共有の作業フォルダのマウント（`ja-locale-19-workspace-mount`）、Kiro for VS Code（`ja-locale-20-kiro-ext`）、チュートリアルの Kiro for VS Code の手順（`ja-locale-21-guide-kiro-vscode`）を足したもの |
-| Coder 上の版 | `ja-locale-23-readme`（2026-12-05）。この写しを変数化したまま push した版で、README を日本語にした（2026-12-05 の `ja-locale-22-readme-hermes` で変数化した版を初めて push した。変数の値は、変数化する前の版の値と同じであることを確かめた）。Hermes Agent をサブスクリプションで使う手順は、テンプレート `hermes-agent` の README にある |
+| Coder 上の版 | `ja-locale-24-grok-cli`（2026-12-29）。Grok CLI と、チュートリアルの「Grok CLI を使う」を足した。その前は `ja-locale-23-readme`（2026-12-05）。この写しを変数化したまま push した版で、README を日本語にした（2026-12-05 の `ja-locale-22-readme-hermes` で変数化した版を初めて push した。変数の値は、変数化する前の版の値と同じであることを確かめた）。Hermes Agent をサブスクリプションで使う手順は、テンプレート `hermes-agent` の README にある |
 
 ### 変数
 
@@ -47,7 +47,7 @@
 
 ```sh
 cd /docker/coder
-coder templates push docker -d templates-backup/coderserver-with-ai \
+coder templates push coder-server -d templates-backup/coderserver-with-ai \
   --variables-file secrets/coderserver-with-ai.variables.yaml \
   --name <版の名前> --message "<変更内容>"
 ```

@@ -1,6 +1,6 @@
 ---
 display_name: Docker コンテナ（code-server と AI ツール）
-description: Docker コンテナを Coder のワークスペースとして作る。code-server、Claude Code、Kiro、ワークスペース専用の Docker 入り
+description: Docker コンテナを Coder のワークスペースとして作る。code-server、Claude Code、Kiro、Grok、ワークスペース専用の Docker 入り
 icon: ../../../site/static/icon/docker.png
 maintainer_github: coder
 verified: true
@@ -9,14 +9,14 @@ tags: [docker, container]
 
 # Docker コンテナのワークスペース（code-server と AI ツール）
 
-Docker コンテナを [Coder のワークスペース](https://coder.com/docs/user-guides/workspace-management) として作るテンプレートです。Coder の公式の例（Docker Containers）を元に、日本語の code-server、AI のツール、ワークスペース専用の Docker を足しています。Coder 上の名前は `docker` です。変数、パラメーター、Coder への反映の手順は [`../README.md`](../README.md) の「coderserver-with-ai」の節にあります。
+Docker コンテナを [Coder のワークスペース](https://coder.com/docs/user-guides/workspace-management) として作るテンプレートです。Coder の公式の例（Docker Containers）を元に、日本語の code-server、AI のツール、ワークスペース専用の Docker を足しています。Coder 上の名前は `coder-server` です。変数、パラメーター、Coder への反映の手順は [`../README.md`](../README.md) の「coderserver-with-ai」の節にあります。
 
 ## ワークスペースに入っているもの
 
 | 種類 | 内容 |
 |---|---|
 | エディター | code-server（日本語の言語パック、Claude Code と Kiro for VS Code の拡張機能）。VS Code Desktop から接続したときも、Claude Code の拡張機能を入れる |
-| AI のツール | Claude Code CLI（`claude`）、Kiro CLI（`kiro-cli`）、tmux（`claude-tmux` で、接続を切っても Claude Code CLI を動かし続けられる） |
+| AI のツール | Claude Code CLI（`claude`）、Kiro CLI（`kiro-cli`）、Grok CLI（`grok`）、tmux（`claude-tmux` で、接続を切っても Claude Code CLI を動かし続けられる） |
 | 言語 | Python（`python`、`pip`）、Node.js の LTS（`node`、`npm`、`npx`） |
 | Docker | ワークスペース専用の Docker（特権の `docker:29.9.3-dind`）。ワークスペースと同じネットワークを使うので、`docker run -p` で出したポートにワークスペースの `localhost` で届く |
 | 案内 | code-server の「ようこそ」画面の「チュートリアル」に、ワークスペースの使い方の案内を入れる |

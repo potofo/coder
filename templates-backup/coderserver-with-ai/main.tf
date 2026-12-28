@@ -20,7 +20,7 @@ variable "docker_socket" {
 }
 
 # Host-specific values. They are kept out of Git and passed at push time:
-#   coder templates push docker -d templates/coderserver-with-ai \
+#   coder templates push coder-server -d templates-backup/coderserver-with-ai \
 #     --variables-file secrets/coderserver-with-ai.variables.yaml
 # See secrets.example/coderserver-with-ai.variables.yaml.
 variable "dind_bridge_ip" {
@@ -379,13 +379,13 @@ resource "coder_script" "code_server_ja" {
   EOT
 }
 
-# Claude Code (native CLI), Node.js LTS, tmux (+ claude-tmux) and "python"/"pip" names, installed
+# Claude Code (native CLI), Kiro CLI, Grok CLI, Node.js LTS, tmux (+ claude-tmux) and "python"/"pip" names, installed
 # under the persistent home volume (the container is recreated on every start). Installs only what
 # is missing. Then installs the workspace guide (Welcome page > Tutorials) for code-server and
 # VS Code Desktop.
 resource "coder_script" "dev_tools" {
   agent_id     = coder_agent.main.id
-  display_name = "Claude Code CLI / Kiro CLI / Node.js / Python / tmux / Guide"
+  display_name = "Claude Code CLI / Kiro CLI / Grok CLI / Node.js / Python / tmux / Guide"
   icon         = "/icon/nodejs.svg"
   run_on_start = true
   script       = <<-EOT
@@ -424,6 +424,16 @@ resource "coder_script" "dev_tools" {
       curl -fsSL https://cli.kiro.dev/install | bash -s -- --no-modify-path || echo "Kiro CLI install failed; will retry on next start"
     fi
     [ -x "$BIN/kiro-cli" ] && echo "$("$BIN/kiro-cli" --version 2>/dev/null | head -1)"
+
+    # --- Grok CLI (official installer; verifies checksums, installs to ~/.grok and links
+    #     ~/.local/bin/grok, "grok update" updates it). It leaves shell config files alone because
+    #     ~/.local/bin is already on PATH here. ---
+    if ! [ -x "$BIN/grok" ]; then
+      echo "Installing Grok CLI ..."
+      curl -fsSL https://x.ai/cli/unified/install.sh | bash || true
+      [ -x "$BIN/grok" ] || echo "Grok CLI install failed; will retry on next start"
+    fi
+    [ -x "$BIN/grok" ] && echo "$("$BIN/grok" --version 2>/dev/null | head -1)"
 
     # --- tmux: keeps CLI agents (claude) running after you disconnect or close VS Code.
     #     The container is recreated on every start, so the .deb files are kept in the home volume. ---
@@ -490,6 +500,8 @@ resource "coder_script" "dev_tools" {
     TMUXV=$(tmux -V 2>/dev/null | awk '{print $2}' || echo "-")
     CLAUDE=$(claude --version 2>/dev/null | awk '{print $1}' || echo "-")
     KIRO=$(kiro-cli --version 2>/dev/null | awk '{print $2}' || echo "-")
+    GROK=$(grok --version 2>/dev/null | awk 'NR == 1 {print $2}')
+    [ -n "$GROK" ] || GROK="未インストール"
 
     # --- VS Code Desktop (Remote): its extensions live in ~/.vscode-server/extensions, separate from
     #     code-server's. Install Claude Code there with the server's own CLI (VS Code Marketplace).
@@ -610,6 +622,12 @@ resource "coder_script" "dev_tools" {
                 "media": { "markdown": "media/04b-kiro-cli.md" }
               },
               {
+                "id": "grok-cli",
+                "title": "Grok CLI を使う",
+                "description": "ターミナルで grok と入力すると、xAI の Grok のエージェントが起動します。\n[ターミナルを開く](command:workbench.action.terminal.new)",
+                "media": { "markdown": "media/04c-grok-cli.md" }
+              },
+              {
                 "id": "keep-running",
                 "title": "切断しても AI エージェントを動かし続ける",
                 "description": "長い作業は tmux の中の Claude Code CLI で動かすと、ブラウザや VS Code を閉じても止まりません。\n[ターミナルを開く](command:workbench.action.terminal.new)",
@@ -643,6 +661,7 @@ resource "coder_script" "dev_tools" {
     | Claude Code for VS Code | 拡張機能 | 右側のペイン |
     | Kiro for VS Code | 拡張機能 | 右側のペインの Kiro |
     | Kiro CLI | $KIRO | \`kiro-cli\` |
+    | Grok CLI | $GROK | \`grok\` |
     | Python | $PY | \`python\` / \`python3\` / \`pip\` |
     | Node.js（LTS） | $NODE（npm $NPM） | \`node\` / \`npm\` / \`npx\` |
     | tmux | $TMUXV | \`tmux\` / \`claude-tmux\` |
@@ -792,6 +811,42 @@ resource "coder_script" "dev_tools" {
     - 長い作業を切断後も続けたいときは、tmux の中で動かします（「切断しても AI エージェントを動かし続ける」を参照）。
     MD
 
+    cat > "$E/media/04c-grok-cli.md" <<'MD'
+    # Grok CLI を使う
+
+    ターミナルで `grok` と入力すると、xAI の Grok のエージェント（Grok Build）が起動します。
+
+    ## はじめて使うとき（ログイン）
+
+    このワークスペースにはブラウザがないので、**手元の PC のブラウザ**でログインします。
+
+    ```bash
+    grok login --device-auth
+    ```
+
+    表示された URL（`cursor.com` のサインイン画面）を手元の PC のブラウザで開き、サインインします。終わるまで、ターミナルのコマンドは止めずに待ちます。ログインできたかは `grok whoami` で確かめられます。
+
+    xAI の API キーで使うこともできます。その場合は、ログインの代わりに環境変数 `XAI_API_KEY` を設定します。
+
+    ## 使い方
+
+    ```bash
+    cd ~/projects/my-new-app
+    grok
+    ```
+
+    | コマンド | 内容 |
+    |---|---|
+    | `grok` | 対話モードで起動 |
+    | `grok "このリポジトリの構成を説明して"` | 最初の指示を付けて起動 |
+    | `grok -p "テストを実行して結果を要約して"` | 結果だけを出力して終了 |
+    | `grok --continue` | このフォルダーでの前回の会話を続ける |
+    | `grok update` | Grok CLI を新しい版に更新 |
+
+    - 本体、設定、ログイン情報は `~/.grok` に残ります（ワークスペースを再起動しても消えません）。
+    - 長い作業を切断後も続けたいときは、tmux の中で動かします（「切断しても AI エージェントを動かし続ける」を参照）。
+    MD
+
     cat > "$E/media/06-keep-running.md" <<'MD'
     # 切断しても AI エージェントを動かし続ける
 
@@ -815,6 +870,7 @@ resource "coder_script" "dev_tools" {
     - **戻るとき**: もう一度 `claude-tmux`（同じフォルダーで）。セッションの一覧は `tmux ls`。
     - ブラウザを閉じても、PC の電源を切っても続きます。別の PC からつないで戻ることもできます。
     - Kiro CLI を動かすときは `tmux new -As kiro kiro-cli`（戻るときも同じコマンド）。
+    - Grok CLI を動かすときは `tmux new -As grok grok`（戻るときも同じコマンド）。
 
     ## 止まるとき
 
